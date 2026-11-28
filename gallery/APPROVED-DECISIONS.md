@@ -663,3 +663,10 @@ The new request must replay **byte-identical six previously approved Player/tool
 ## 2026-11-28 — Integrated G1.2 Player/toolbar visual approval
 
 After downloading and reviewing the independently verified published Full Version, the user replied **"looks fine"**. Record this as **integrated visual acceptance** of exact Gallery build `d9e2cd9fa06943c71fa5e34b312a5593c11aef27` and its seven-item Player/toolbar visual refinements. This acceptance is distinct from the earlier provisional lightweight-preview approval. It authorizes no additional application edits, new numbered release, image changes, native Mac build assertion, CI cutover or optional shadow-verifier repair. Preserve verified source, both released HTML builds, assets and immutable checkpoint `2026-11-28-player-toolbar-polish-g12-staging-repair`.
+
+## 2026-11-28 — Approved renderer-neutral StrawVerse integration direction; isolated read-only foundation
+
+After discussing upstream StrawVerse versus Rune and the risks of rewriting approved Gallery UI, the user said **"okay, do it then"** to the recommended sequence: first connect Gallery safely to existing StrawVerse data with a renderer-independent contract, then compare a real Rune screen against Electron and evaluate Rune media playback separately against MPV.
+
+This approval permits a **small isolated first implementation** of a strict read-only data contract with tests and documentation on `gallery/development-clean`. It does NOT approve an immediate Rune rewrite, wholesale upstream merge, replacement of MPV, native app release, unreviewed web/IPC exposure, modification of Gallery visuals/animations, artwork generation, changing existing HTML, or relaxing release safeguards. Preserve verified checkpoint `2026-11-28-player-toolbar-polish-g12-staging-repair` and both existing mandatory independent workflows. Future user-facing integration remains subject to secure host transport, exact-repo verification, and separate native Mac validation.
+
