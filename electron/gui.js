@@ -702,6 +702,32 @@ app.whenReady().then(async () => {
   });
 
   await loadAllScrapers();
+
+  // An explicit developer-only Mac preview; never present in packaged apps.
+  // This uses a private sandboxed renderer and a sender-verified read-only IPC
+  // handler. The existing Electron/React UI receives no new capability.
+  if (
+    process.platform === "darwin" &&
+    !app.isPackaged &&
+    process.argv.includes("--gallery-data-preview")
+  ) {
+    try {
+      const previewDir = path.join(__dirname, "..", "gallery", "integration");
+      const { openGalleryDataPreview } = require(
+        path.join(previewDir, "preview-host.cjs")
+      );
+      openGalleryDataPreview({
+        BrowserWindow,
+        ipcMain,
+        session,
+        getDatabase: () => global.db,
+        previewDir,
+      });
+    } catch (error) {
+      logger.error("[gallery-data-preview] Failed to open isolated preview: " + error.message);
+    }
+  }
+
   globalShortcut.register("CommandOrControl+Shift+I", () => {});
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {

@@ -1,0 +1,27 @@
+name: Gallery read-only integration tests
+
+on:
+  push:
+    branches:
+      - gallery/development-clean
+    paths:
+      - gallery/integration/**
+      - electron/gui.js
+      - .github/workflows/gallery-readonly-integration.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  read-only-bridge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validate Electron entry syntax
+        run: node --check electron/gui.js
+      - name: Check renderer-neutral contract and secured IPC preview
+        run: node --test gallery/integration/snapshot.test.cjs gallery/integration/preview-host.test.cjs

@@ -53,7 +53,7 @@ See `gallery/PROJECT-CONTINUITY.md` for backup/approval workflow and `gallery/ar
 
 ## 2026-11-10 — current prototype decisions and delivery state
 
-The historical v99 notes above are not the current design. **Source of truth:** the SHA-256-verified checkpoint named by \`gallery/checkpoints/current.json\`; each new checkpoint is **delivered for user testing unless explicitly user-approved**, and an HTML prototype is not proof of native Gallery runtime integration.
+The historical v99 notes above are not the current design. **Source of truth:** the SHA-256-verified checkpoint named by `gallery/checkpoints/current.json`; each new checkpoint is **delivered for user testing unless explicitly user-approved**, and an HTML prototype is not proof of native Gallery runtime integration.
 
 - Soft Futuristic design direction with six retained color themes; keep themes and pre-approved layout/style consistent unless user authorizes changes.
 - The shared top Gallery header uses the same width and spacing on primary/secondary pages. Main navigation tabs are visible only on Discover, Library and Downloads. Hide tabs on Anime details, Watch History, Player and Settings while keeping the Gallery brand/header. Back buttons return to the correct prior destination.
@@ -64,7 +64,7 @@ The historical v99 notes above are not the current design. **Source of truth:** 
 - **Autoplay:** the 20-second Play Next countdown continues only within the same season. It never starts the next season or a movie automatically; at the season finale the Play Next countdown is suppressed even when more content exists.
 - **Player control polish:** Rewind/Play-Pause/Forward symmetrical and optically balanced; preserve the continuous icon morph and keep the Play triangle free of the internal seam.
 - The Settings transition adjustment addresses the blank-on-open and flash-on-return animation regressions, but is **awaiting user confirmation**. Do not mark as approved without that confirmation.
-- **GitHub workflow:** all future changed builds must be verified, committed, and linked to their GitHub checkpoint before delivery; see \`gallery/WORKFLOW.md\`. Main/native branches stay untouched.
+- **GitHub workflow:** all future changed builds must be verified, committed, and linked to their GitHub checkpoint before delivery; see `gallery/WORKFLOW.md`. Main/native branches stay untouched.
 
 ## 2026-11-10 — transition regression fixes, delivered for testing
 
@@ -669,4 +669,10 @@ After downloading and reviewing the independently verified published Full Versio
 After discussing upstream StrawVerse versus Rune and the risks of rewriting approved Gallery UI, the user said **"okay, do it then"** to the recommended sequence: first connect Gallery safely to existing StrawVerse data with a renderer-independent contract, then compare a real Rune screen against Electron and evaluate Rune media playback separately against MPV.
 
 This approval permits a **small isolated first implementation** of a strict read-only data contract with tests and documentation on `gallery/development-clean`. It does NOT approve an immediate Rune rewrite, wholesale upstream merge, replacement of MPV, native app release, unreviewed web/IPC exposure, modification of Gallery visuals/animations, artwork generation, changing existing HTML, or relaxing release safeguards. Preserve verified checkpoint `2026-11-28-player-toolbar-polish-g12-staging-repair` and both existing mandatory independent workflows. Future user-facing integration remains subject to secure host transport, exact-repo verification, and separate native Mac validation.
+
+## 2026-11-28 — Approved secure development-only Mac data connection
+
+Following independent verification of the isolated `gallery.snapshot.v1` contract on exact commit `ba4aaab16b01255f7584413a2b3217b9280b2f4c` (integrity `46188066584`, full/lightweight/subtitle regression `46188066672`, all passed), the user said **"do it"** to the recommended **secure Mac application connection next**.
+
+Implement only an opt-in developer-facing, Mac-only, sandboxed Electron diagnostic window with an exact-sender, main-frame and file-URL authorized read-only IPC handler. The existing application continues to work normally, no untrusted local HTTP endpoint is added, and the window/handler are entirely disabled for packaged builds and default launches. It may read real local metadata and visible Watch History through the existing read-only contract, but must never migrate, delete or write records. Focused security tests are additive to existing independent verification. A separate real-data demonstration in the **released Gallery UI**, a production host transport, native packaging and any Rune replacement or MPV changes remain unapproved future scope; preserve all verified Gallery visuals, HTML, assets, checkpoint and original release gates.
 

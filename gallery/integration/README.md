@@ -22,11 +22,28 @@ Limits default to 40 and are strictly restricted to integers 1–100. The SQL co
 
 Nine tests cover fixed SELECT-only query contracts, visible-only history, invalid input and identity, blocked local/credentialed URLs, number normalization, empty results and a real disposable in-memory SQLite fixture with an unchanged watch-history row count. The tests do **not** connect to any user's database. These are isolated functional tests, not an integrated macOS app acceptance test.
 
-## Next stages (not implemented by this commit)
+## Stage 2 — Opt-in development-only Electron connection (implemented, Mac smoke test pending)
 
-1. Add a **trusted, authenticated, session-scoped transport** for this contract; prefer a narrow Electron IPC bridge or a genuinely loopback-only, authenticated host API usable by non-Electron renderers. Verify request origin/authorization, no unauthorized cross-origin access, errors/timeout, pagination, and session teardown. Keep live demo state separate.
+This repository now includes a developer-only `preview-host.cjs` that creates a **dedicated, sandboxed window** and binds a single read-only IPC channel `gallery:read-snapshot:v1`. Its responses use the unchanged `gallery.snapshot.v1` contract above. The existing Electron/React window and Gallery full/lightweight standalone HTMLs are not modified.
+
+Run the developer application on macOS, with a working existing StrawVerse development setup:
+
+```sh
+cd electron
+npm start -- --gallery-data-preview
+```
+
+The regular StrawVerse window opens as before and an additional **Gallery — real-data connection** diagnostic window should appear. Its catalogue and Watch History data come from the initialized local app database; a refresh reads again, without any write or filesystem maintenance action. If the database isn't initialized or an error occurs, the window displays a generic error and leaves all data untouched.
+
+**Safety:** The preview is gated by `process.platform === "darwin"`, `!app.isPackaged`, and the explicit `--gallery-data-preview` argument. The extra code path is not available in packaged builds and no additional file is bundled into production. The window uses `sandbox:true`, `contextIsolation:true`, `nodeIntegration:false`, `webSecurity:true`, a private in-memory partition, denied permissions, blocked navigation and popups, a restrictive CSP, and an exact sender-window/main-frame/local-file authorization check. The IPC handler is removed when the window closes. No unauthenticated HTTP endpoint, new proxy, remote calls or production renderer privileges are introduced. The preview creates no artwork or persistent local storage.
+
+`node --test gallery/integration/*.test.cjs` checks both the SQLite contract and isolated Electron window/IPC authorization with mocks. The additional GitHub workflow `gallery-readonly-integration.yml` runs these focused tests on changes to this code. **An actual developer Mac smoke test is still needed** before declaring end-to-end native integration verified. This is not yet a full Gallery UI with live data.
+
+## Next stages (not implemented yet)
+
+1. Prove the now-implemented **development-only Electron IPC transport** on a real Apple Silicon Mac with an initialized local database. A future production Renderer/Rune host will require its own reviewed authentication/authorization boundary, pagination and explicit packaging checks; the development-only window does not grant production permissions.
 2. Connect one Gallery development screen to real data, with explicit disabled/fallback behavior. Preserve all approved Gallery visuals, motion, six themes, source-first generation and full release safeguards; do not mutate history while merely browsing.
 3. Build a **separate Rune proof-of-concept** consuming identical JSON fixtures and compare with Electron on Apple Silicon using startup latency, memory, scroll/frame smoothness, keyboard/accessibility, visual parity, and rebuild effort.
 4. Evaluate **Rune native player vs existing MPV** independently using real representative legal test media: supported HLS, MKV/WebM, external/embedded subtitles, audio switching, seeking, codec handling, error recovery and distribution. The Rune proof does not authorize replacing MPV.
 
-This stage intentionally does not touch `gallery/src/`, either tracked generated HTML, media assets, Electron startup, backend routes, native Mac packaging, workflows, tests outside this isolated folder, checkpoint pointers, or immutable archives.
+The developer-only connection changes one guarded Electron startup hook and adds a focused test workflow. It does **not** change `gallery/src/`, either tracked HTML build, approved media assets, backend routes, native Mac packaging, default app startup behavior, existing mandatory workflows, checkpoint pointers, or immutable archives.

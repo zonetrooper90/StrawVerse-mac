@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Gallery — Read-only data preview</title>
+<style>
+:root { color-scheme: dark; font-family: system-ui, -apple-system, sans-serif; background:#141820; color:#e7edf5; }
+body { margin:0 auto; max-width:860px; padding:24px; }
+header { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+h1 { font-size:22px; font-weight:600; margin:0 0 8px; }
+h2 { font-size:17px; margin:22px 0 8px; }
+p,small { color:#b3c0d0; line-height:1.55; }
+button { background:#283c50; color:#fff; border:1px solid #53677d; padding:8px 14px; border-radius:8px; cursor:pointer; }
+button:focus-visible { outline:2px solid #9ed5ff; outline-offset:3px; }
+ul { list-style:none; padding:0; margin:0; }
+li { padding:11px 8px; border-bottom:1px solid #344050; }
+strong,small { display:block; overflow-wrap:anywhere; }
+small { font-size:12px; margin-top:3px; }
+#status { min-height:20px; }
+</style>
+<script src="./preview-renderer.js" defer></script>
+</head><body>
+<header><div><h1>Gallery — real-data connection</h1>
+<p>Development-only diagnostic. Data is read-only. This is not the released Gallery interface.</p></div>
+<button id="refresh" type="button">Refresh</button></header>
+<p id="status" role="status" aria-live="polite">Connecting to the local application…</p>
+<h2>Local anime catalogue</h2><ul id="titles"></ul>
+<h2>Watch History</h2><ul id="history"></ul>
+</body></html>
