@@ -1,7 +1,7 @@
 {
-  "folder": "2026-11-27-player-settings-in-video-menu-retry",
-  "sha256": "c675a01dc0c1cb128d2a75d7b05d9c11f825a099507f6c362c55db9a2335c5fd",
-  "bytes": 6974210,
+  "folder": "2026-11-28-player-toolbar-polish-g12-staging-repair",
+  "sha256": "8dd9ad7723deebf43fca14297da5a4df057115842f889f80036d5eff855e45b7",
+  "bytes": 6976308,
   "source_name": "Gallery-current.html",
   "status": "delivered-for-user-testing",
   "note": "Local staging only until GitHub commit and CI verification."

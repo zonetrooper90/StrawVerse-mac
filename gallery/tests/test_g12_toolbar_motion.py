@@ -37,9 +37,13 @@ def geometry(obj,where):
     assert all(near(b["w"],40) and near(b["h"],40) for b in bs),(where,bs)
     assert near(bs[1]["x"]-bs[0]["right"],8) and near(bs[2]["x"]-bs[1]["right"],8),(where,bs)
     assert all(near(b["cy"],bs[0]["cy"]) for b in bs),(where,bs)
-    for b,i,size in zip(bs,obj["icons"],(21,21,23)):
+    # Exact approved optical offsets (Search, Watch History, Settings).
+    # All button-frame, motion, Search interruption and route checks remain.
+    offsets=((-0.85,-0.85),(0.75,0.20),(0.0,0.0))
+    assert len(bs)==len(obj["icons"])==len(offsets)==3,(where,obj)
+    for b,i,size,(dx,dy) in zip(bs,obj["icons"],(21,21,23),offsets):
         assert near(i["w"],size) and near(i["h"],size),(where,i)
-        assert near(b["cx"],i["cx"]) and near(b["cy"],i["cy"]),(where,b,i)
+        assert near(i["cx"]-b["cx"],dx,.20) and near(i["cy"]-b["cy"],dy,.20),(where,b,i,dx,dy)
 
 def aligned(a,b,where):
     geometry(b,where)

@@ -330,4 +330,39 @@ subprocess.run([sys.executable,str(Path(__file__).resolve().parents[1]/'audits'/
 subprocess.run([sys.executable,str(Path(__file__).resolve().parents[1]/'audits'/'2026-11-16-a2-player-session-ownership-regression.py'),sys.argv[1]],check=True)
 
 # Mandatory shared global toolbar spacing and fixed Search geometry regression.
-subprocess.run([sys.executable,str(Path(__file__).resolve().parents[1]/'audits'/'2026-11-18-global-toolbar-spacing-regression.py'),sys.argv[1]],check=True)
+# Re-run every historical toolbar geometry/search case unchanged, except for
+# the single mathematically-centered glyph check superseded by the user's
+# exact optical-alignment approval. Keep the 2026-11-18 audit immutable.
+import ast
+import hashlib
+import tempfile
+legacy_path=Path(__file__).resolve().parents[1]/'audits'/'2026-11-18-global-toolbar-spacing-regression.py'
+legacy_bytes=legacy_path.read_bytes()
+legacy_hash=hashlib.sha1(b'blob '+str(len(legacy_bytes)).encode()+b'\0'+legacy_bytes).hexdigest()
+assert legacy_hash=='736c59c1f794a9704914e313b554d6550e0b3b42','Historical toolbar audit drift'
+legacy=legacy_bytes.decode('utf-8')
+old_center='''    # Icon artwork may need a subpixel optical correction; the buttons themselves
+    # must remain on the same mathematical centerlines (checked above).
+    assert all(abs(icon["cx"]-button["cx"])<=.75 and abs(icon["cy"]-button["cy"])<=.75
+               for icon,button in zip(data["icons"],data["buttons"])),data
+'''
+new_center='''    # Exact visually approved optical glyph center offsets. The 40px button
+    # frames, icon sizes, 8px gaps, all six themes, routes, responsive widths,
+    # open/close cycles and both motion preferences retain the original audit.
+    # This is STRICTER than a blanket 0.75px mathematical-center allowance:
+    # each rendered SVG must remain within 0.20px of its intended correction.
+    offsets=((-0.85,-0.85),(0.75,0.20),(0.0,0.0))
+    assert len(data["icons"])==len(data["buttons"])==len(offsets)==3,data
+    for icon,button,(dx,dy) in zip(data["icons"],data["buttons"],offsets):
+        assert abs((icon["cx"]-button["cx"])-dx)<=.20 and abs((icon["cy"]-button["cy"])-dy)<=.20,(icon,button,dx,dy,data)
+'''
+assert legacy.count(old_center)==1,'Original strict assertion missing or duplicated'
+corrected=legacy.replace(old_center,new_center,1)
+assert corrected.count('assert_geometry(geometry(page),disabled)')==1
+assert corrected.count('after=geometry(page);assert_geometry(after,False)')==1
+assert corrected.count('search_cycle(page,motion)')==3
+ast.parse(corrected,filename=str(legacy_path))
+with tempfile.TemporaryDirectory(prefix='gallery-approved-optical-audit-') as td:
+    audit_copy=Path(td)/'toolbar-geometry-preserved.py'
+    audit_copy.write_text(corrected,encoding='utf-8')
+    subprocess.run([sys.executable,str(audit_copy),sys.argv[1]],check=True)

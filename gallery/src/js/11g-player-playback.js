@@ -122,6 +122,22 @@ function updatePlayerVolumeIcon(video){
  if(!video.muted&&video.volume>0)playerLastAudibleVolume=video.volume;
 }
 
+/* Visual-only number, controlled by explicit user volume interactions.
+   Screen readers already receive the range input's aria-valuetext. */
+function showPlayerVolumeFeedback(video){
+ if(!sfPlayerOwnsVideo(video))return;
+ const output=document.getElementById('player-volume-feedback');
+ if(!output)return;
+ const percentage=video.muted?0:Math.round(video.volume*100);
+ output.textContent=percentage+'%';
+ output.classList.add('is-visible');
+ clearTimeout(playerVolumeFeedbackTimer);
+ playerVolumeFeedbackTimer=setTimeout(()=>{
+  playerVolumeFeedbackTimer=null;
+  if(sfPlayerOwnsVideo(video)&&output.isConnected)output.classList.remove('is-visible');
+ },1050);
+}
+
 function updatePlaybackUI(){
  const video=document.getElementById('local-video');if(!video)return;
  const duration=sfPlayerDemo.active?SF_PLAYER_DEMO_DURATION:Number.isFinite(video.duration)?video.duration:0;

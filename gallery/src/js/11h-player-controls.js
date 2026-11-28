@@ -5,6 +5,7 @@ let playerKeyboardFocus=false;
 // One mounted video owns its callbacks and latest asynchronous request.
 let sfPlayerSession=null;
 let playerFocusTimer=null;
+let playerVolumeFeedbackTimer=null;
 function sfPlayerOwnsVideo(video){
  const owner=sfPlayerSession;
  return Boolean(owner?.active&&video&&owner.video===video&&owner.playback===state.playback&&
@@ -20,6 +21,7 @@ function sfPlayerRetire(){
  playerEventController?.abort();playerEventController=null;
  clearTimeout(playerControlsTimer);playerControlsTimer=null;
  clearTimeout(playerFocusTimer);playerFocusTimer=null;
+ clearTimeout(playerVolumeFeedbackTimer);playerVolumeFeedbackTimer=null;
  sfPlayerDemoStop();owner.video.pause();resetPlayNextState();
  cancelAnimationFrame(sfPlayMorph.frame);sfPlayMorph.frame=0;
  whPlayerSession=null;isLocalVideoReady=false;
@@ -181,6 +183,7 @@ function initializePlayer(){
   v.muted=percentage===0;
   rememberGalleryPlayerVolume(v);
   updatePlayerVolumeIcon(v);
+  showPlayerVolumeFeedback(v);
  };
  const volume=document.getElementById('volume');volume.oninput=()=>{
   if(thresholdPreview)thresholdPreview.value='';
@@ -188,6 +191,7 @@ function initializePlayer(){
   v.muted=v.volume===0;
   rememberGalleryPlayerVolume(v);
   updatePlayerVolumeIcon(v);
+  showPlayerVolumeFeedback(v);
  };
  document.getElementById('mute').onclick=()=>{
   if(v.muted||v.volume===0){
@@ -199,6 +203,7 @@ function initializePlayer(){
   }
   rememberGalleryPlayerVolume(v);
   updatePlayerVolumeIcon(v);
+  showPlayerVolumeFeedback(v);
  };
  const playerSettingsButton=document.getElementById('player-settings');
  playerSettingsButton.dataset.g1Active='false';

@@ -156,7 +156,7 @@ body[data-theme] #header-search #search{
 }
 body[data-theme] #header-search #search:hover{background:transparent;color:var(--fg)}
 body[data-theme] #search>.icon{
- width:21px;height:21px;display:block;transform:translate(-.45px,-.45px);
+ width:21px;height:21px;display:block;transform:translate(-.85px,-.85px);
 }
 body[data-theme] #header-search .header-search-field{
  position:absolute;z-index:1;top:0;right:40px;left:auto;
@@ -227,7 +227,7 @@ body[data-theme] #settings[data-g1-active="true"]:hover:not(:disabled){backgroun
 body[data-theme] #header-watch-history:active:not(:disabled),
 body[data-theme] #settings:active:not(:disabled){transform:none}
 body[data-theme] #header-watch-history>.g1-history-icon{
- display:block;width:21px;height:21px;transform:translateX(.35px);
+ display:block;width:21px;height:21px;transform:translate(.75px,.2px);
 }
 body[data-theme] #settings>.g1-settings-icon{
  display:block;width:23px;height:23px;transform:translate(0,0);

@@ -1,7 +1,7 @@
 /* The approved Player Morph Refinement 02, now linked to real HTML5 and simulated
    playback states. No dependency or external assets; button markup is persistent. */
 const SF_PLAY_MORPH_DURATION=260;
-const SF_PLAY_FROM=[[[5.7,4],[13.4,8.1],[13.4,15.9],[5.7,20]],[[13.4,8.1],[20.4,11.35],[20.4,12.65],[13.4,15.9]]];
+const SF_PLAY_FROM=[[[5.7,4],[13.4,8.19],[13.4,15.81],[5.7,20]],[[13.4,8.19],[20.4,11.55],[20.4,12.45],[13.4,15.81]]];
 const SF_PLAY_TO=[[[5.6,4],[10.5,4],[10.5,20],[5.6,20]],[[13.5,4],[18.4,4],[18.4,20],[13.5,20]]];
 let sfPlayMorph={amount:0,target:0,frame:0};
 function sfPlayMorphPath(quad,radius){
@@ -10,8 +10,9 @@ function sfPlayMorphPath(quad,radius){
   const prev=quad[(i+3)%4],now=quad[i],next=quad[(i+1)%4];
   const back=Math.hypot(prev[0]-now[0],prev[1]-now[1])||1;
   const ahead=Math.hypot(next[0]-now[0],next[1]-now[1])||1;
-  const before=[now[0]+(prev[0]-now[0])*radius/back,now[1]+(prev[1]-now[1])*radius/back];
-  const after=[now[0]+(next[0]-now[0])*radius/ahead,now[1]+(next[1]-now[1])*radius/ahead];
+  const r=Array.isArray(radius)?radius[i]:radius;
+  const before=[now[0]+(prev[0]-now[0])*r/back,now[1]+(prev[1]-now[1])*r/back];
+  const after=[now[0]+(next[0]-now[0])*r/ahead,now[1]+(next[1]-now[1])*r/ahead];
   corners.push({before,after,now});
  }
  const fmt=x=>Number(x).toFixed(3);
@@ -33,10 +34,14 @@ function sfDrawPlayMorph(){
   // Both halves of the play triangle formerly touched at an antialiased seam.
   // Overlap their shared inner edge while in Play, fading that overlap away
   // as the halves morph into independent Pause bars. Outer contours stay put.
-  const sharedOverlap=.85*(1-t);
+  const sharedOverlap=.95*(1-t);
   if(i===0){quad[1][0]+=sharedOverlap;quad[2][0]+=sharedOverlap;}
   else{quad[0][0]-=sharedOverlap;quad[3][0]-=sharedOverlap;}
-  (i===0?first:second).setAttribute('d',sfPlayMorphPath(quad,.4+(.75*t)));
+  // Keep the internal seam straight at Play; only exposed corners round.
+  // Avoid the tiny scallop created by two independently rounded halves.
+  const r=.55+.65*t;
+  const radii=i===0?[r,r*t,r*t,r]:[r*t,r,r,r*t];
+  (i===0?first:second).setAttribute('d',sfPlayMorphPath(quad,radii));
  }
  // The play triangle's mass sits left of its bounding box. Nudge it optically
  // toward the center; the pause bars stay precisely centered at t=1.

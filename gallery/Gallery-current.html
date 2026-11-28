@@ -3422,8 +3422,8 @@ body[data-theme] .gallery-split-timeline .sf-dl-track-rest,
 .player-settings-popover{
  position:absolute;z-index:6;box-sizing:border-box;
  display:flex;flex-direction:column;min-width:0;
- overflow-y:auto;overscroll-behavior:contain;
- color:#f8f6fa;background:rgba(17,17,21,.94);
+ overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+ color:#f8f6fa;background:rgba(17,17,21,.65);
  border:1px solid rgba(255,255,255,.18);border-radius:16px;
  box-shadow:0 12px 35px rgba(0,0,0,.52);
  backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px);
@@ -3440,9 +3440,8 @@ body[data-theme] .gallery-split-timeline .sf-dl-track-rest,
  font-size:14px;letter-spacing:.01em;
 }
 .player-settings-popover-head strong{font-weight:650}
-/* Submenus advance within the same anchored menu, without shifting its frame. */
-.player-settings-popover-items{display:flex;flex-direction:column;padding:4px 0;animation:player-settings-section-in 160ms ease-out both}
-@keyframes player-settings-section-in{from{opacity:.6;transform:translateX(7px)}to{opacity:1;transform:translateX(0)}}
+/* Submenus switch immediately, without horizontal movement or fades. */
+.player-settings-popover-items{display:flex;flex-direction:column;padding:4px 0}
 .player-settings-row-button,.player-settings-choice{
  display:flex;align-items:center;width:100%;min-height:43px;gap:10px;
  padding:9px 14px;border:0;border-radius:0;
@@ -3462,6 +3461,28 @@ body[data-theme] .gallery-split-timeline .sf-dl-track-rest,
 .player-settings-choice{justify-content:space-between}
 .player-settings-selected{font-size:16px;color:#d9b7f4;min-width:18px;text-align:right}
 @media(prefers-reduced-motion:reduce){.player-settings-popover,.player-settings-popover-items{animation:none!important}.player-settings-popover{backdrop-filter:none;-webkit-backdrop-filter:none}}
+
+/* Scoped player polish. Never scale the three transport button frames on
+   pointer down; keep their glyph centers steady across pressed states. */
+#pause-play:active:not(:disabled),
+#rewind10:active:not(:disabled),
+#forward10:active:not(:disabled){transform:none}
+
+/* Show the actual volume temporarily without affecting the control grid. */
+.player-controls .controls-left{position:relative}
+.player-volume-feedback{
+ position:absolute;z-index:5;left:50%;bottom:calc(100% + 10px);
+ display:block;min-width:42px;padding:5px 8px;box-sizing:border-box;
+ border:1px solid rgba(255,255,255,.20);border-radius:8px;
+ background:rgba(17,17,21,.82);color:#faf8fc;
+ font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;
+ text-align:center;line-height:1.25;white-space:nowrap;
+ box-shadow:0 6px 18px rgba(0,0,0,.32);pointer-events:none;
+ opacity:0;transform:translateX(-50%);
+ transition:opacity 150ms ease
+}
+.player-volume-feedback.is-visible{opacity:1}
+@media(prefers-reduced-motion:reduce){.player-volume-feedback{transition:none!important}}
 /* Player Navigation Refinement — a single clean header row, no duplicated
    episode/audio metadata, stable navigation width and a centered episode label. */
 .playback-compactbar{justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding:1px 3px 7px;margin-bottom:6px}
@@ -3772,7 +3793,7 @@ body[data-theme] #header-search #search{
 }
 body[data-theme] #header-search #search:hover{background:transparent;color:var(--fg)}
 body[data-theme] #search>.icon{
- width:21px;height:21px;display:block;transform:translate(-.45px,-.45px);
+ width:21px;height:21px;display:block;transform:translate(-.85px,-.85px);
 }
 body[data-theme] #header-search .header-search-field{
  position:absolute;z-index:1;top:0;right:40px;left:auto;
@@ -3843,7 +3864,7 @@ body[data-theme] #settings[data-g1-active="true"]:hover:not(:disabled){backgroun
 body[data-theme] #header-watch-history:active:not(:disabled),
 body[data-theme] #settings:active:not(:disabled){transform:none}
 body[data-theme] #header-watch-history>.g1-history-icon{
- display:block;width:21px;height:21px;transform:translateX(.35px);
+ display:block;width:21px;height:21px;transform:translate(.75px,.2px);
 }
 body[data-theme] #settings>.g1-settings-icon{
  display:block;width:23px;height:23px;transform:translate(0,0);
@@ -6127,7 +6148,7 @@ function playbackPage(){
    <div class="player-no-media" id="player-empty"><div class="player-empty-inner">${icon('film',35)}<strong>No streaming source connected yet</strong><p>The anime entries in this development build are examples. Open a local video file to test our actual player controls.</p><button type="button" class="btn primary" id="open-local-video">${icon('folder',16)} Open local video…</button><button type="button" class="btn sf-player-preview-button" id="sf-player-demo-start">Preview player controls</button></div></div>
    <div class="player-overlay" id="player-overlay">
     <div class="player-bottom"><div class="player-progress-row"><span class="player-time" id="current-time">00:00</span><div class="player-progress" id="timeline"><div class="player-progress-bar gallery-split-timeline"><div class="player-watched" id="watched"></div><div class="player-remaining" id="seek-remaining"></div></div><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek within episode" disabled></div><span class="player-time" id="duration-time">00:00</span></div>
-    <div class="player-controls"><div class="controls-left"><button type="button" class="player-icon" id="mute" aria-label="Mute" aria-pressed="false" title="Mute"><svg class="player-volume-icon" data-level="4" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="volume-speaker" d="M4 9h4l5 -4v14l-5 -4H4z"/><path class="volume-wave volume-wave-1" d="M15.5 10.5a2.25 2.25 0 0 1 0 3"/><path class="volume-wave volume-wave-2" d="M17 8a5.2 5.2 0 0 1 0 8"/><path class="volume-wave volume-wave-3" d="M18.5 5.5a8.3 8.3 0 0 1 0 13"/><path class="volume-muted-x" d="M17.3 9.5l4.6 5m0 -5l-4.6 5"/></svg></button><input type="range" class="player-volume" id="volume" min="0" max="100" value="${playerSessionVolume}" aria-label="Volume"></div><div class="controls-middle"><button type="button" class="player-icon player-track-control" id="rewind10" aria-label="Rewind 10 seconds" title="Rewind 10 seconds">${icon('rewind10',29)}</button><button type="button" class="player-main-action" id="pause-play" aria-label="Play" title="Play" disabled><svg id="player-play-morph-svg" class="player-play-morph" width="25" height="25" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true" focusable="false"><g id="player-play-morph-group"><path id="player-play-morph-first" d=""/><path id="player-play-morph-second" d=""/></g></svg></button><button type="button" class="player-icon player-track-control" id="forward10" aria-label="Forward 10 seconds" title="Forward 10 seconds"><svg id="player-morph-icon" class="icon" width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline id="player-morph-first" points="3,5 3,19 11,12 3,5"></polyline><polyline id="player-morph-second" points="14,5 14,19 22,12 14,5"></polyline></svg></button></div><div class="controls-right"><div class="player-upnext" id="player-upnext" aria-hidden="true"><button type="button" class="player-upnext-cancel" id="player-upnext-cancel" aria-label="Cancel Play Next" title="Cancel Play Next" disabled>${icon('close',17)}</button><div class="player-upnext-text"><strong id="player-upnext-title">Next episode</strong><span id="player-upnext-countdown">Next in 00:20</span></div><span class="player-upnext-divider" aria-hidden="true"></span></div><button type="button" class="player-icon" id="player-settings" aria-label="Player settings"><svg class="icon g1-settings-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 17h16"/><g class="g1-settings-knob upper"><circle cx="9" cy="7" r="2" fill="var(--window)"/></g><g class="g1-settings-knob lower"><circle cx="15" cy="17" r="2" fill="var(--window)"/></g></svg></button><button type="button" class="player-icon" id="fullscreen" aria-label="Toggle fullscreen"><svg class="icon g4-fullscreen-svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><g class="g4-fullscreen-piece g4-fullscreen-tl"><path d="M4 8v-2a2 2 0 0 1 2 -2h2"/></g><g class="g4-fullscreen-piece g4-fullscreen-bl"><path d="M4 16v2a2 2 0 0 0 2 2h2"/></g><g class="g4-fullscreen-piece g4-fullscreen-tr"><path d="M16 4h2a2 2 0 0 1 2 2v2"/></g><g class="g4-fullscreen-piece g4-fullscreen-br"><path d="M16 20h2a2 2 0 0 0 2 -2v-2"/></g></svg></button></div></div></div>
+    <div class="player-controls"><div class="controls-left"><button type="button" class="player-icon" id="mute" aria-label="Mute" aria-pressed="false" title="Mute"><svg class="player-volume-icon" data-level="4" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="volume-speaker" d="M4 9h4l5 -4v14l-5 -4H4z"/><path class="volume-wave volume-wave-1" d="M15.5 10.5a2.25 2.25 0 0 1 0 3"/><path class="volume-wave volume-wave-2" d="M17 8a5.2 5.2 0 0 1 0 8"/><path class="volume-wave volume-wave-3" d="M18.5 5.5a8.3 8.3 0 0 1 0 13"/><path class="volume-muted-x" d="M17.3 9.5l4.6 5m0 -5l-4.6 5"/></svg></button><input type="range" class="player-volume" id="volume" min="0" max="100" value="${playerSessionVolume}" aria-label="Volume"><output id="player-volume-feedback" class="player-volume-feedback" aria-hidden="true">70%</output></div><div class="controls-middle"><button type="button" class="player-icon player-track-control" id="rewind10" aria-label="Rewind 10 seconds" title="Rewind 10 seconds">${icon('rewind10',29)}</button><button type="button" class="player-main-action" id="pause-play" aria-label="Play" title="Play" disabled><svg id="player-play-morph-svg" class="player-play-morph" width="25" height="25" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true" focusable="false"><g id="player-play-morph-group"><path id="player-play-morph-first" d=""/><path id="player-play-morph-second" d=""/></g></svg></button><button type="button" class="player-icon player-track-control" id="forward10" aria-label="Forward 10 seconds" title="Forward 10 seconds"><svg id="player-morph-icon" class="icon" width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline id="player-morph-first" points="3,5 3,19 11,12 3,5"></polyline><polyline id="player-morph-second" points="14,5 14,19 22,12 14,5"></polyline></svg></button></div><div class="controls-right"><div class="player-upnext" id="player-upnext" aria-hidden="true"><button type="button" class="player-upnext-cancel" id="player-upnext-cancel" aria-label="Cancel Play Next" title="Cancel Play Next" disabled>${icon('close',17)}</button><div class="player-upnext-text"><strong id="player-upnext-title">Next episode</strong><span id="player-upnext-countdown">Next in 00:20</span></div><span class="player-upnext-divider" aria-hidden="true"></span></div><button type="button" class="player-icon" id="player-settings" aria-label="Player settings"><svg class="icon g1-settings-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 17h16"/><g class="g1-settings-knob upper"><circle cx="9" cy="7" r="2" fill="var(--window)"/></g><g class="g1-settings-knob lower"><circle cx="15" cy="17" r="2" fill="var(--window)"/></g></svg></button><button type="button" class="player-icon" id="fullscreen" aria-label="Toggle fullscreen"><svg class="icon g4-fullscreen-svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><g class="g4-fullscreen-piece g4-fullscreen-tl"><path d="M4 8v-2a2 2 0 0 1 2 -2h2"/></g><g class="g4-fullscreen-piece g4-fullscreen-bl"><path d="M4 16v2a2 2 0 0 0 2 2h2"/></g><g class="g4-fullscreen-piece g4-fullscreen-tr"><path d="M16 4h2a2 2 0 0 1 2 2v2"/></g><g class="g4-fullscreen-piece g4-fullscreen-br"><path d="M16 20h2a2 2 0 0 0 2 -2v-2"/></g></svg></button></div></div></div>
    </div>
   </div>
   <div class="player-episode-nav" aria-label="Episode navigation">
@@ -6349,7 +6370,7 @@ function fmtTime(sec){if(!Number.isFinite(sec)||sec<0)return '00:00';const x=Mat
 /* The approved Player Morph Refinement 02, now linked to real HTML5 and simulated
    playback states. No dependency or external assets; button markup is persistent. */
 const SF_PLAY_MORPH_DURATION=260;
-const SF_PLAY_FROM=[[[5.7,4],[13.4,8.1],[13.4,15.9],[5.7,20]],[[13.4,8.1],[20.4,11.35],[20.4,12.65],[13.4,15.9]]];
+const SF_PLAY_FROM=[[[5.7,4],[13.4,8.19],[13.4,15.81],[5.7,20]],[[13.4,8.19],[20.4,11.55],[20.4,12.45],[13.4,15.81]]];
 const SF_PLAY_TO=[[[5.6,4],[10.5,4],[10.5,20],[5.6,20]],[[13.5,4],[18.4,4],[18.4,20],[13.5,20]]];
 let sfPlayMorph={amount:0,target:0,frame:0};
 function sfPlayMorphPath(quad,radius){
@@ -6358,8 +6379,9 @@ function sfPlayMorphPath(quad,radius){
   const prev=quad[(i+3)%4],now=quad[i],next=quad[(i+1)%4];
   const back=Math.hypot(prev[0]-now[0],prev[1]-now[1])||1;
   const ahead=Math.hypot(next[0]-now[0],next[1]-now[1])||1;
-  const before=[now[0]+(prev[0]-now[0])*radius/back,now[1]+(prev[1]-now[1])*radius/back];
-  const after=[now[0]+(next[0]-now[0])*radius/ahead,now[1]+(next[1]-now[1])*radius/ahead];
+  const r=Array.isArray(radius)?radius[i]:radius;
+  const before=[now[0]+(prev[0]-now[0])*r/back,now[1]+(prev[1]-now[1])*r/back];
+  const after=[now[0]+(next[0]-now[0])*r/ahead,now[1]+(next[1]-now[1])*r/ahead];
   corners.push({before,after,now});
  }
  const fmt=x=>Number(x).toFixed(3);
@@ -6381,10 +6403,14 @@ function sfDrawPlayMorph(){
   // Both halves of the play triangle formerly touched at an antialiased seam.
   // Overlap their shared inner edge while in Play, fading that overlap away
   // as the halves morph into independent Pause bars. Outer contours stay put.
-  const sharedOverlap=.85*(1-t);
+  const sharedOverlap=.95*(1-t);
   if(i===0){quad[1][0]+=sharedOverlap;quad[2][0]+=sharedOverlap;}
   else{quad[0][0]-=sharedOverlap;quad[3][0]-=sharedOverlap;}
-  (i===0?first:second).setAttribute('d',sfPlayMorphPath(quad,.4+(.75*t)));
+  // Keep the internal seam straight at Play; only exposed corners round.
+  // Avoid the tiny scallop created by two independently rounded halves.
+  const r=.55+.65*t;
+  const radii=i===0?[r,r*t,r*t,r]:[r*t,r,r,r*t];
+  (i===0?first:second).setAttribute('d',sfPlayMorphPath(quad,radii));
  }
  // The play triangle's mass sits left of its bounding box. Nudge it optically
  // toward the center; the pause bars stay precisely centered at t=1.
@@ -6647,6 +6673,22 @@ function updatePlayerVolumeIcon(video){
  if(!video.muted&&video.volume>0)playerLastAudibleVolume=video.volume;
 }
 
+/* Visual-only number, controlled by explicit user volume interactions.
+   Screen readers already receive the range input's aria-valuetext. */
+function showPlayerVolumeFeedback(video){
+ if(!sfPlayerOwnsVideo(video))return;
+ const output=document.getElementById('player-volume-feedback');
+ if(!output)return;
+ const percentage=video.muted?0:Math.round(video.volume*100);
+ output.textContent=percentage+'%';
+ output.classList.add('is-visible');
+ clearTimeout(playerVolumeFeedbackTimer);
+ playerVolumeFeedbackTimer=setTimeout(()=>{
+  playerVolumeFeedbackTimer=null;
+  if(sfPlayerOwnsVideo(video)&&output.isConnected)output.classList.remove('is-visible');
+ },1050);
+}
+
 function updatePlaybackUI(){
  const video=document.getElementById('local-video');if(!video)return;
  const duration=sfPlayerDemo.active?SF_PLAYER_DEMO_DURATION:Number.isFinite(video.duration)?video.duration:0;
@@ -6709,6 +6751,7 @@ let playerKeyboardFocus=false;
 // One mounted video owns its callbacks and latest asynchronous request.
 let sfPlayerSession=null;
 let playerFocusTimer=null;
+let playerVolumeFeedbackTimer=null;
 function sfPlayerOwnsVideo(video){
  const owner=sfPlayerSession;
  return Boolean(owner?.active&&video&&owner.video===video&&owner.playback===state.playback&&
@@ -6724,6 +6767,7 @@ function sfPlayerRetire(){
  playerEventController?.abort();playerEventController=null;
  clearTimeout(playerControlsTimer);playerControlsTimer=null;
  clearTimeout(playerFocusTimer);playerFocusTimer=null;
+ clearTimeout(playerVolumeFeedbackTimer);playerVolumeFeedbackTimer=null;
  sfPlayerDemoStop();owner.video.pause();resetPlayNextState();
  cancelAnimationFrame(sfPlayMorph.frame);sfPlayMorph.frame=0;
  whPlayerSession=null;isLocalVideoReady=false;
@@ -6885,6 +6929,7 @@ function initializePlayer(){
   v.muted=percentage===0;
   rememberGalleryPlayerVolume(v);
   updatePlayerVolumeIcon(v);
+  showPlayerVolumeFeedback(v);
  };
  const volume=document.getElementById('volume');volume.oninput=()=>{
   if(thresholdPreview)thresholdPreview.value='';
@@ -6892,6 +6937,7 @@ function initializePlayer(){
   v.muted=v.volume===0;
   rememberGalleryPlayerVolume(v);
   updatePlayerVolumeIcon(v);
+  showPlayerVolumeFeedback(v);
  };
  document.getElementById('mute').onclick=()=>{
   if(v.muted||v.volume===0){
@@ -6903,6 +6949,7 @@ function initializePlayer(){
   }
   rememberGalleryPlayerVolume(v);
   updatePlayerVolumeIcon(v);
+  showPlayerVolumeFeedback(v);
  };
  const playerSettingsButton=document.getElementById('player-settings');
  playerSettingsButton.dataset.g1Active='false';
