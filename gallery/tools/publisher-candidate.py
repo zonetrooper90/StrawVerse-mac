@@ -122,7 +122,12 @@ def main():
         assert not git("status","--porcelain","--",FULL,LIGHT,"gallery/checkpoints","gallery/assets"),"Patch edited protected files"
         python("gallery/tools/build-gallery.py","--write-deliverables")
         assert Path(FULL).read_bytes()!=git("show","HEAD:"+FULL),"Byte-identical output; use infrastructure-only workflow"
-        run("git","add","-A","--",*ALLOWED)
+        # Keep the fixed approved allowlist, but do not require newer files in
+        # old read-only rehearsal fixtures. Still stage every existing or
+        # tracked path, including any tracked path deleted by a patch.
+        present=[p for p in ALLOWED if Path(p).exists() or git("ls-files","--",p)]
+        assert present
+        run("git","add","-A","--",*present)
         candidate_tree=tree()
         verify_candidate(candidate_tree)
         patch=git("diff","--cached","--binary","--full-index","--no-renames","--no-ext-diff")
