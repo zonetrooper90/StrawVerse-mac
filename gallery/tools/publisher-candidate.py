@@ -21,6 +21,7 @@ POINTER="gallery/checkpoints/current.json"
 ALLOWED=[FULL,LIGHT,"gallery/src","gallery/tools/build-gallery.py",
          "gallery/tests/test_asset_build_modes.py",
          "gallery/tests/test_history_row_maintenance.py",
+         "gallery/tests/test_g12_toolbar_motion.py",
          "gallery/tests/test_player_settings_regression.py",
          "gallery/tests/test_source_assembly.py"]
 SLUG=re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+")
