@@ -1,14 +1,10 @@
 name: Gallery dynamic exact-build parallel regression trial (read-only)
 
 on:
-  push:
-    branches:
-      - 'gallery/development-clean'
-    paths:
-      - 'gallery/development/release-regression-shards.json'
-      - 'gallery/tools/release-regression-shards.py'
-      - 'gallery/tests/test_release_regression_shards.py'
-      - '.github/workflows/gallery-release-regression-shards.yml'
+  # Advisory trial: explicit opt-in only. Mandatory full-release checks are
+  # in gallery-transition-ui.yml and gallery-checkpoint-integrity.yml.
+  # Never duplicate the nine required browser jobs on ordinary pushes.
+  workflow_dispatch:
 
 permissions:
   contents: read
