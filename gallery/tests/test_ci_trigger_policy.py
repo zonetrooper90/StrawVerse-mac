@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Fail-closed synthetic GitHub push-path regression for Gallery.
+
+Only documentation-only pushes may bypass the expensive original browser
+regression. This test runs in the independent required integrity workflow.
+It does NOT modify or mock actual CI, release checks, or an HTML deliverable.
+"""
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[2]
+BROWSER = (ROOT / ".github/workflows/gallery-transition-ui.yml").read_text()
+INTEGRITY = (ROOT / ".github/workflows/gallery-checkpoint-integrity.yml").read_text()
+PUBLISHER = (ROOT / ".github/workflows/gallery-controlled-publish.yml").read_text()
+
+def push_paths(workflow):
+    text = workflow.split("\n  push:\n", 1)[1].split("\n  workflow_dispatch:", 1)[0]
+    rows = text.split("\n")
+    start = rows.index("    paths:") + 1
+    patterns = []
+    for line in rows[start:]:
+        if line.startswith("      #") or not line.strip():
+            continue
+        if not line.startswith("      - '") or not line.endswith("'"):
+            break
+        patterns.append(line[len("      - '"):-1])
+    assert patterns and any(not p.startswith("!") for p in patterns)
+    return patterns
+
+def glob_matches(pattern, filename):
+    # GitHub path-glob subset in these two workflow files. **/ matches
+    # zero or more directories; * does not cross a path separator.
+    out = ["^"]
+    i = 0
+    while i < len(pattern):
+        if pattern[i:i+3] == "**/":
+            out.append("(?:[^/]+/)*")
+            i += 3
+        elif pattern[i:i+2] == "**":
+            out.append(".*")
+            i += 2
+        elif pattern[i] == "*":
+            out.append("[^/]*")
+            i += 1
+        elif pattern[i] == "?":
+            out.append("[^/]")
+            i += 1
+        else:
+            out.append(re.escape(pattern[i]))
+            i += 1
+    out.append("$")
+    return re.fullmatch("".join(out), filename) is not None
+
+def matched(patterns, filename):
+    included = False
+    for pat in patterns:
+        negative = pat.startswith("!")
+        if glob_matches(pat[1:] if negative else pat, filename):
+            included = not negative
+    return included
+
+def triggers(patterns, changed):
+    return any(matched(patterns, filename) for filename in changed)
+
+bp, ip = push_paths(BROWSER), push_paths(INTEGRITY)
+assert "  workflow_dispatch:" in BROWSER and "  workflow_dispatch:" in INTEGRITY
+assert "gallery/**" in bp and "gallery/**" in ip
+assert "!gallery/*.md" in bp and "!gallery/**/*.md" in bp
+assert "!gallery/changes/previews/**" in bp and "!gallery/changes/previews/**" in ip
+assert ".github/workflows/gallery-transition-ui.yml" in bp
+assert ".github/workflows/gallery-checkpoint-integrity.yml" in ip
+assert "gallery/changes/pending/*.py" in PUBLISHER
+assert "gh workflow run gallery-checkpoint-integrity.yml" in PUBLISHER
+assert "gh workflow run gallery-transition-ui.yml" in PUBLISHER
+
+docs = (
+    "gallery/CHATGPT-INSTRUCTIONS.md", "gallery/WORKFLOW.md",
+    "gallery/PROJECT-CONTINUITY.md", "gallery/DEVELOPMENT-STATE.md",
+    "gallery/APPROVED-DECISIONS.md", "gallery/integration/README.md",
+    "gallery/notes/nested/documentation.md",
+)
+for doc in docs:
+    assert not triggers(bp, [doc]), ("Documentation launched browser regression", doc)
+    assert triggers(ip, [doc]), ("Documentation skipped independent integrity", doc)
+assert not triggers(bp, list(docs))
+assert triggers(ip, list(docs))
+
+application = (
+    "gallery/src/styles/26-player-icons-and-timelines.css",
+    "gallery/src/js/11g-player-playback.js",
+    "gallery/src/Gallery.template.html",
+    "gallery/Gallery-current.html", "gallery/Gallery-development.html",
+    "gallery/src/build-manifest.json", "gallery/assets/subtitle-preview/shrine-day.png",
+    "gallery/tests/test_player_settings_regression.py",
+    "gallery/changes/pending/2026-11-29-approved-release.py",
+    "gallery/checkpoints/current.json",
+    "gallery/development/active-preview.json",
+    "gallery/tools/build-gallery.py",
+)
+for path in application:
+    assert triggers(bp, [path]), ("App/release change missed browser CI", path)
+    assert triggers(ip, [path]), ("App/release change missed integrity", path)
+    assert triggers(bp, [docs[0], path]), ("Mixed doc/app skipped browser", path)
+    assert triggers(ip, [docs[0], path]), ("Mixed doc/app skipped integrity", path)
+
+# Preview-only iterations retain the established, separately approved fast route.
+preview = "gallery/changes/previews/2026-11-29-fast-preview-diagnostic-01.py"
+assert not triggers(bp, [preview]) and not triggers(ip, [preview])
+assert triggers(bp, [docs[0], application[0]])  # no docs exclusion after source inclusion
+assert triggers(bp, [".github/workflows/gallery-transition-ui.yml"])
+assert triggers(ip, [".github/workflows/gallery-checkpoint-integrity.yml"])
+
+# All mandatory browser suites, modes, and original exact-build checks remain.
+for value in (
+    "group: full", "group: lightweight", "group: subtitle-preview-modes",
+    "python3 gallery/tools/restore-checkpoint.py --verify-only",
+    "python3 gallery/tools/build-gallery.py --check",
+    "python3 gallery/tests/test_transitions.py",
+    "python3 gallery/tests/test_coordinated_fades.py",
+    "python3 gallery/tests/test_history_row_maintenance.py",
+    "python3 gallery/tests/test_player_settings_regression.py",
+    "python3 gallery/tests/test_asset_build_modes.py",
+):
+    assert value in BROWSER, ("Required browser gate missing", value)
+assert "continue-on-error:" not in BROWSER
+assert "python3 gallery/tools/restore-checkpoint.py --verify-only" in INTEGRITY
+assert "python3 gallery/tests/test_checkpoint_roundtrip.py" in INTEGRITY
+assert "python3 gallery/tests/test_source_assembly.py" in INTEGRITY
+assert "python3 -B gallery/tests/test_publisher_comparison_plan.py" in INTEGRITY
+assert "python3 -B gallery/tests/test_ci_trigger_policy.py" in INTEGRITY
+
+# Negative mutation cases prevent broad source bypasses and rule-order regressions.
+for bad in (
+    [p for p in bp if p != "gallery/**"],
+    bp + ["!gallery/**"],
+    bp + ["gallery/DEVELOPMENT-STATE.md"],
+):
+    if bad == bp + ["gallery/DEVELOPMENT-STATE.md"]:
+        assert triggers(bad, [docs[3]]), "Unintended reinclude not detected"
+    else:
+        assert not all(triggers(bad, [p]) for p in application), "Unsafe override accepted"
+assert triggers(bp, [application[0]])
+print("PASS Gallery push path policy: docs-only fast, mixed/source/release full, preview-only isolated; publisher and original gate coverage intact")
