@@ -156,6 +156,16 @@ test('preview HTML forbids network, media and framing, with DOM-only text render
   assert.match(html, /script-src 'self'/);
   assert.doesNotMatch(js, /innerHTML|localStorage|fetch\(|XMLHttpRequest/);
   assert.match(js, /textContent/);
+  // A read-only dual-panel screen uses only text nodes and inert progress.
+  assert.match(html, /id="catalogue-heading"/);
+  assert.match(html, /id="history-heading"/);
+  assert.match(html, /id="title-count"/);
+  assert.match(html, /id="history-count"/);
+  assert.match(js, /document\.createElement/);
+  assert.match(js, /gallery\.snapshot\.v1/);
+  assert.doesNotMatch(html, /<(?:a|form|input|video|audio|img)\b/i);
+  assert.equal((html.match(/<button\b/g) || []).length, 1);
+
   assert.match(preload, /contextBridge\.exposeInMainWorld\('gallerySnapshot'/);
   assert.doesNotMatch(preload, /ipcRenderer\.send\(/);
 });

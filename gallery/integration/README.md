@@ -1,6 +1,6 @@
 # Gallery renderer-independent integration — first stage
 
-Status: **isolated read-only contract only; not connected to the released Gallery HTML or the Mac application**.
+Status: **renderer-neutral read-only contract and opt-in developer-only Electron data window; not connected to the released Gallery HTML or packaged Mac application**.
 
 Approved direction: the current Electron/HTML Gallery should be able to consume the same typed application data contract as a potential future Rune/Rust renderer. This is the first deliberately small implementation step, **not** a framework migration.
 
@@ -37,7 +37,29 @@ The regular StrawVerse window opens as before and an additional **Gallery — re
 
 **Safety:** The preview is gated by `process.platform === "darwin"`, `!app.isPackaged`, and the explicit `--gallery-data-preview` argument. The extra code path is not available in packaged builds and no additional file is bundled into production. The window uses `sandbox:true`, `contextIsolation:true`, `nodeIntegration:false`, `webSecurity:true`, a private in-memory partition, denied permissions, blocked navigation and popups, a restrictive CSP, and an exact sender-window/main-frame/local-file authorization check. The IPC handler is removed when the window closes. No unauthenticated HTTP endpoint, new proxy, remote calls or production renderer privileges are introduced. The preview creates no artwork or persistent local storage.
 
-`node --test gallery/integration/*.test.cjs` checks both the SQLite contract and isolated Electron window/IPC authorization with mocks. The additional GitHub workflow `gallery-readonly-integration.yml` runs these focused tests on changes to this code. **An actual developer Mac smoke test is still needed** before declaring end-to-end native integration verified. This is not yet a full Gallery UI with live data.
+`node --test gallery/integration/*.test.cjs` checks both the SQLite contract and isolated Electron window/IPC authorization with mocks. The additional GitHub workflow `gallery-readonly-integration.yml` runs these focused tests on changes to this code. The disposable-fixture Electron smoke passed on GitHub macOS 27.0.1 ARM64 in run 46320621545; **an actual developer Mac with a populated local database is still unverified**. This is not a full Gallery UI release. This is not yet a full Gallery UI with live data.
+
+## Stage 3 — Connected catalogue and history development screen (candidate; independent checks pending)
+
+The exact same opt-in, sandboxed developer-only `preview.html` window now presents
+a two-panel read-only **Anime catalogue / Watch History** display using the
+unchanged `gallery.snapshot.v1` contract and existing trusted-frame IPC.
+It shows the title, provider/status, known watched/total episode counts and
+an inert progress meter when the backend returned bounded numeric progress.
+Watch History shows episode number, audio status, duration and playback
+progress. There are no clickable titles, playback actions, writes, remote
+artwork loads, new data subscriptions, navigation, HTTP server or settings
+persistence. Refresh remains the sole interactive control. The view handles
+empty and unavailable data without fabricated records, inserting all
+provider-controlled strings as text nodes, never HTML.
+
+This is NOT the approved released Gallery UI, and it does not replace the
+normal preview's browser-storage history or any of the six approved
+themes. No canonical Gallery source/HTML/assets/checkpoint changed.
+Synthetic Electron/SQLite CI must pass before this development screen is
+considered verified; a *real user's local Mac database* is separate,
+unperformed validation. Production IPC/renderer integration, playlist
+playback and Movies/Series expansion remain separately scoped.
 
 ## Next stages (not implemented yet)
 

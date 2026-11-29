@@ -94,7 +94,7 @@ function seed() {
 }
 
 async function displayedData(contents) {
-  return contents.executeJavaScript('({status:document.getElementById("status").textContent,titles:Array.from(document.querySelectorAll("#titles strong"),x=>x.textContent),history:Array.from(document.querySelectorAll("#history strong"),x=>x.textContent)})');
+  return contents.executeJavaScript('({status:document.getElementById("status").textContent,titles:Array.from(document.querySelectorAll("#titles strong"),x=>x.textContent),history:Array.from(document.querySelectorAll("#history strong"),x=>x.textContent),titleCount:document.getElementById("title-count").textContent,historyCount:document.getElementById("history-count").textContent,historyProgress:document.querySelectorAll("#history progress").length,nonReadOnlyControls:document.querySelectorAll("input,textarea,select,video,audio,form").length})');
 }
 
 async function waitForStatus(contents) {
@@ -131,6 +131,10 @@ async function smoke() {
   assert.match(first.status, /1 catalogue items and 1 history entries/);
   assert.deepEqual(first.titles, ['Real CI Sample']);
   assert.deepEqual(first.history, ['Real CI Sample']);
+  assert.equal(first.titleCount, '1 titles');
+  assert.equal(first.historyCount, '1 entries');
+  assert.equal(first.historyProgress, 1);
+  assert.equal(first.nonReadOnlyControls, 0);
   assert(!JSON.stringify(first).includes('HIDDEN RECORD'));
 
   await win.webContents.executeJavaScript('document.getElementById("refresh").click()');
