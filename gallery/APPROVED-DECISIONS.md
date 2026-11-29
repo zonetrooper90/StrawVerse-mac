@@ -676,3 +676,17 @@ Following independent verification of the isolated `gallery.snapshot.v1` contrac
 
 Implement only an opt-in developer-facing, Mac-only, sandboxed Electron diagnostic window with an exact-sender, main-frame and file-URL authorized read-only IPC handler. The existing application continues to work normally, no untrusted local HTTP endpoint is added, and the window/handler are entirely disabled for packaged builds and default launches. It may read real local metadata and visible Watch History through the existing read-only contract, but must never migrate, delete or write records. Focused security tests are additive to existing independent verification. A separate real-data demonstration in the **released Gallery UI**, a production host transport, native packaging and any Rune replacement or MPV changes remain unapproved future scope; preserve all verified Gallery visuals, HTML, assets, checkpoint and original release gates.
 
+## 2026-11-29 — Approved narrowly scoped automated macOS execution investigation
+
+Following the explanation that prior checks did not prove a running native Mac
+application, the user replied **"okay"** to investigating whether GitHub's macOS
+runner can start and inspect the actual Electron diagnostic window with disposable
+sample data, and adding an isolated automated test if feasible. No app packaging
+or native-device acceptance is claimed or authorized by this approval.
+
+Implement only an **advisory**, bounded, Mac-runner smoke workflow using the existing
+secure developer-preview host with a throwaway in-memory SQLite fixture. Test real
+Electron renderer + IPC + DOM status on macOS, collect text evidence, fail closed if
+GUI execution is unavailable, and preserve the original independent Gallery
+verification and last verified full checkpoint. No production app behavior,
+generated Gallery HTML, UI design, artwork, MPV, Rune or checkpoint changes.

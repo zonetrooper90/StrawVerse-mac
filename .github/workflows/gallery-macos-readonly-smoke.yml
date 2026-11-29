@@ -1,0 +1,43 @@
+name: Gallery macOS Electron read-only smoke (advisory)
+
+on:
+  push:
+    branches:
+      - gallery/development-clean
+    paths:
+      - gallery/integration/**
+      - .github/workflows/gallery-macos-readonly-smoke.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac-electron-preview:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Record actual runner platform and architecture
+        run: |
+          sw_vers
+          uname -m
+          node --version
+      - name: Install only a temporary Electron runtime
+        run: |
+          npm install --prefix "$RUNNER_TEMP/gallery-electron-runtime" --no-save --no-audit --no-fund electron@42.5.0
+      - name: Exercise actual Electron renderer and SQLite on macOS
+        env:
+          GALLERY_MAC_SMOKE_RESULT: ${{ runner.temp }}/gallery-mac-smoke-result.json
+        run: |
+          "$RUNNER_TEMP/gallery-electron-runtime/node_modules/.bin/electron" gallery/integration/mac-smoke-main.cjs
+      - name: Preserve text-only diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gallery-macos-readonly-smoke
+          path: ${{ runner.temp }}/gallery-mac-smoke-result.json
+          if-no-files-found: warn

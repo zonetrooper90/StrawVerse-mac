@@ -47,3 +47,27 @@ The regular StrawVerse window opens as before and an additional **Gallery — re
 4. Evaluate **Rune native player vs existing MPV** independently using real representative legal test media: supported HLS, MKV/WebM, external/embedded subtitles, audio switching, seeking, codec handling, error recovery and distribution. The Rune proof does not authorize replacing MPV.
 
 The developer-only connection changes one guarded Electron startup hook and adds a focused test workflow. It does **not** change `gallery/src/`, either tracked HTML build, approved media assets, backend routes, native Mac packaging, default app startup behavior, existing mandatory workflows, checkpoint pointers, or immutable archives.
+
+## Stage 2b — Real macOS Electron smoke investigation (advisory; result pending)
+
+The repository includes an additive experiment at `gallery/integration/mac-smoke-main.cjs` and
+`.github/workflows/gallery-macos-readonly-smoke.yml`. On an actual GitHub-hosted macOS runner,
+the workflow installs a **temporary Electron runtime only**, boots a real Electron
+`BrowserWindow` using the existing `preview-host.cjs`, and checks the actual
+sandboxed preload, IPC response and DOM rendering using a disposable `node:sqlite`
+**in-memory** database. It verifies a visible catalogue row, excludes hidden Watch
+History, refreshes the UI, confirms record counts unchanged, and checks session
+shutdown. SQLite `PRAGMA query_only = ON` also prevents fixture writes after seeding.
+
+This is a **capability test**, not a claim that macOS GUI execution is supported
+on every runner. If WindowServer/display access or Electron initialization fails,
+preserve the failure evidence and do not claim a native app test passed. The
+workflow uploads text-only JSON diagnostics and has a twelve-minute job timeout.
+It does not launch the normal StrawVerse application, package a Mac app, access
+personal files, alter the released Gallery HTML, create screenshots, or bypass
+existing Gallery release verification.
+
+No user Terminal commands are part of this verification. A separate, safe
+download-and-open app is needed before real-device acceptance. No Apple Silicon
+performance claims, packaging, playback, or user-library compatibility follow from
+this smoke test alone.
