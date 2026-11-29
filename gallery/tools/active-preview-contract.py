@@ -32,6 +32,47 @@ def blob(raw):return hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hex
 def git(*args):
  return subprocess.check_output(["git",*args],text=True).strip()
 
+
+def documented_scope(scope,approval_heading,source_text=None):
+ """Read an exactly named, user-approved temporary preview scope from MD only.
+
+ The tracked release/scopes and all published-build gates remain untouched.
+ This lets later approved UI work packages use the fast preview with a docs-only
+ decision + immutable source script, instead of changing baseline JSON each time.
+ """
+ text=APPROVALS.read_text(encoding="utf-8") if source_text is None else source_text
+ lines=text.splitlines()
+ must(lines.count(approval_heading)==1,"one distinct recorded user approval heading")
+ pos=lines.index(approval_heading)+1
+ end=next((i for i in range(pos,len(lines)) if lines[i].startswith("## ")),len(lines))
+ section=lines[pos:end]
+ matches=[line[len("<!-- GALLERY-FAST-PREVIEW-SCOPE: "):-len(" -->")]
+          for line in section if line.startswith("<!-- GALLERY-FAST-PREVIEW-SCOPE: ")
+          and line.endswith(" -->")]
+ must(len(matches)==1,"one exact documented preview-only scope marker")
+ def unique_keys(pairs):
+  result={}
+  for key,val in pairs:
+   must(key not in result,"no duplicate scope metadata keys")
+   result[key]=val
+  return result
+ try:record=json.loads(matches[0],object_pairs_hook=unique_keys)
+ except (ValueError,TypeError) as error:raise AssertionError("Invalid documented preview scope JSON") from error
+ must(type(record) is dict and
+      set(record)=={"scope","slug_prefix","source_paths","temporary_preview_only"} and
+      record["temporary_preview_only"] is True and record["scope"]==scope,
+      "exact nonpublishing approved scope metadata")
+ must(type(record["slug_prefix"]) is str and SLUG.fullmatch(record["slug_prefix"]),
+      "dated approved preview slug prefix")
+ allowed=record["source_paths"]
+ must(type(allowed) is list and 1<=len(allowed)<=32 and
+      len(allowed)==len(set(allowed)) and all(
+       type(p) is str and p.startswith("gallery/src/") and
+       ".." not in Path(p).parts and Path(p).suffix in (".html",".css",".js",".json")
+       for p in allowed),"documented source-only allowlist")
+ return {"approval_heading":approval_heading,"slug_prefix":record["slug_prefix"],
+         "source_paths":allowed}
+
 def validate(state):
  must(type(state) is dict and set(state)=={"schema","status","baseline","mode","request","promotion","approved_scopes"},"state schema")
  must(state["schema"]==1 and state["status"]=="active-development-preview-not-release","state version")
@@ -87,6 +128,8 @@ def validate(state):
        re.fullmatch(r"## 20\d\d-\d\d-\d\d — Approved [^\n]+",
                     request["approval_heading"]),"approved decision heading")
   chosen=scopes.get(request["scope"])
+  if chosen is None:
+   chosen=documented_scope(request["scope"],request["approval_heading"])
   must(chosen is not None and
        request["approval_heading"]==chosen["approval_heading"] and
        request["slug"].startswith(chosen["slug_prefix"]),

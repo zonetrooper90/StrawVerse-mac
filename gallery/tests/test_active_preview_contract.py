@@ -78,3 +78,27 @@ with tempfile.TemporaryDirectory() as temp:
  # The pinned Git blob/HEAD path is validated independently on real preview commits.
  assert "embedded_request" in api
 print("PASS G1.2 active-current-baseline preview contract: strict schema, immutable proof, explicit source hashes, approval, scope, promotion boundary",flush=True)
+
+# Newly approved work packages use a narrow Markdown authorization, without
+# editing the G1.2 baseline contract JSON for every independent UI preview.
+documented_heading="## 2026-11-29 — Approved one-chance fast routine Gallery UI iteration"
+documented_slug="2026-11-29-player-skip-hover-batch-01"
+documented_scope_name="player-skip-hover-batch"
+request=copy.deepcopy(dummy)
+request.update(slug=documented_slug,scope=documented_scope_name,approval_heading=documented_heading)
+good_dynamic=copy.deepcopy(state)
+good_dynamic.update(mode="approved-source-only",request=request)
+api["validate"](good_dynamic)
+assert api["documented_scope"](documented_scope_name,documented_heading)["source_paths"]==["gallery/src/styles/26-player-icons-and-timelines.css"]
+invalid(lambda s:s.update(mode="approved-source-only",request=dict(request,scope="not-approved")))
+invalid(lambda s:s.update(mode="approved-source-only",request=dict(request,slug="2026-11-29-other-scope")))
+invalid(lambda s:s.update(mode="approved-source-only",request=dict(request,source_blobs={"gallery/assets/forbidden.png":"b"*40},base_source_blobs={"gallery/assets/forbidden.png":"d"*40})))
+try:
+ api["documented_scope"]("fake-scope",documented_heading)
+except AssertionError:pass
+else:raise AssertionError("Dynamic scope must not authorize wrong names")
+try:
+ api["documented_scope"](documented_scope_name,documented_heading,"## Elsewhere\nNothing")
+except AssertionError:pass
+else:raise AssertionError("Dynamic scope must not authorize missing recorded heading")
+
