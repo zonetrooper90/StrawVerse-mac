@@ -17,8 +17,8 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
         with:
           node-version: '24'
       - name: Verify the actual installed macOS major version (not Xcode)
@@ -49,7 +49,7 @@ jobs:
           "$RUNNER_TEMP/gallery-electron-runtime/node_modules/.bin/electron" gallery/integration/mac-smoke-main.cjs
       - name: Preserve text-only diagnostic evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: gallery-macos27-readonly-smoke
           path: ${{ runner.temp }}/gallery-mac-smoke-result.json
