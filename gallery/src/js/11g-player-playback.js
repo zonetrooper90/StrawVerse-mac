@@ -95,6 +95,39 @@ function resetPlayNextState(){
 
 /* Volume indicator is state-derived; keep the DOM stable so its waves can fade. */
 let playerLastAudibleVolume=(playerSessionVolume>0?playerSessionVolume:GALLERY_INITIAL_VOLUME)/100;
+let playerMutedByButton=Boolean(playerSessionMuted);
+let playerVolumeSliderAnimation=null;
+function cancelPlayerVolumeSliderAnimation(){
+ if(!playerVolumeSliderAnimation)return;
+ cancelAnimationFrame(playerVolumeSliderAnimation.frame);
+ playerVolumeSliderAnimation=null;
+}
+function animatePlayerVolumeSlider(video,target){
+ const slider=document.getElementById('volume');
+ cancelPlayerVolumeSliderAnimation();
+ if(!slider)return;
+ target=Math.max(0,Math.min(100,target));
+ const from=Number(slider.value);
+ if(window.matchMedia('(prefers-reduced-motion: reduce)').matches||Math.abs(from-target)<.5){
+  slider.value=String(Math.round(target));
+  showPlayerVolumeFeedback(video);
+  return;
+ }
+ const motion={frame:0,started:null};
+ playerVolumeSliderAnimation=motion;
+ const tick=now=>{
+  if(playerVolumeSliderAnimation!==motion)return;
+  if(!sfPlayerOwnsVideo(video)||!slider.isConnected){cancelPlayerVolumeSliderAnimation();return;}
+  if(motion.started===null)motion.started=now;
+  const fraction=Math.min(1,(now-motion.started)/240);
+  const eased=fraction<.5?4*fraction*fraction*fraction:1-Math.pow(-2*fraction+2,3)/2;
+  slider.value=String(Math.round(from+(target-from)*eased));
+  showPlayerVolumeFeedback(video);
+  if(fraction<1)motion.frame=requestAnimationFrame(tick);
+  else playerVolumeSliderAnimation=null;
+ };
+ motion.frame=requestAnimationFrame(tick);
+}
 function playerVolumeLevel(video){
  if(!video||video.muted||video.volume<=0)return 0;
  const pct=Math.round(video.volume*100);
@@ -116,8 +149,8 @@ function updatePlayerVolumeIcon(video){
  button.title=muted?'Unmute':'Mute';
  const slider=document.getElementById('volume');
  if(slider){
-  slider.value=String(Math.round(video.volume*100));
-  slider.setAttribute('aria-valuetext',`${Math.round(video.volume*100)} percent${video.muted?' (muted)':''}`);
+  if(!playerVolumeSliderAnimation)slider.value=String(video.muted?0:Math.round(video.volume*100));
+  slider.setAttribute('aria-valuetext',video.muted&&playerMutedByButton?'Muted':`${video.muted?0:Math.round(video.volume*100)} percent`);
  }
  if(!video.muted&&video.volume>0)playerLastAudibleVolume=video.volume;
 }
@@ -129,7 +162,7 @@ function showPlayerVolumeFeedback(video){
  const output=document.getElementById('player-volume-feedback');
  if(!output)return;
  const percentage=video.muted?0:Math.round(video.volume*100);
- output.textContent=percentage+'%';
+ output.textContent=video.muted&&playerMutedByButton?'Muted':percentage+'%';
  output.classList.add('is-visible');
  clearTimeout(playerVolumeFeedbackTimer);
  playerVolumeFeedbackTimer=setTimeout(()=>{

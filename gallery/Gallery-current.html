@@ -3468,20 +3468,19 @@ body[data-theme] .gallery-split-timeline .sf-dl-track-rest,
 #rewind10:active:not(:disabled),
 #forward10:active:not(:disabled){transform:none}
 
-/* Show the actual volume temporarily without affecting the control grid. */
+/* Compact inline feedback: numbers stay beside the slider, not over the video. */
 .player-controls .controls-left{position:relative}
 .player-volume-feedback{
- position:absolute;z-index:5;left:50%;bottom:calc(100% + 10px);
- display:block;min-width:42px;padding:5px 8px;box-sizing:border-box;
- border:1px solid rgba(255,255,255,.20);border-radius:8px;
- background:rgba(17,17,21,.82);color:#faf8fc;
- font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;
- text-align:center;line-height:1.25;white-space:nowrap;
- box-shadow:0 6px 18px rgba(0,0,0,.32);pointer-events:none;
- opacity:0;transform:translateX(-50%);
+ position:static;z-index:auto;display:block;flex:0 0 46px;width:46px;min-width:0;
+ box-sizing:border-box;padding:0;border:0;background:transparent;color:#faf8fc;
+ font-size:11px;font-weight:650;font-variant-numeric:tabular-nums;
+ text-align:right;line-height:1.25;white-space:nowrap;
+ box-shadow:none;pointer-events:none;opacity:0;transform:none;
  transition:opacity 150ms ease
 }
 .player-volume-feedback.is-visible{opacity:1}
+@media(max-width:720px){.player-controls .controls-left .player-volume-feedback{flex-basis:40px;width:40px;font-size:10px}}
+@media(max-width:570px){.player-controls .controls-left .player-volume-feedback{display:none}}
 @media(prefers-reduced-motion:reduce){.player-volume-feedback{transition:none!important}}
 /* Player Navigation Refinement — a single clean header row, no duplicated
    episode/audio metadata, stable navigation width and a centered episode label. */
@@ -6646,6 +6645,39 @@ function resetPlayNextState(){
 
 /* Volume indicator is state-derived; keep the DOM stable so its waves can fade. */
 let playerLastAudibleVolume=(playerSessionVolume>0?playerSessionVolume:GALLERY_INITIAL_VOLUME)/100;
+let playerMutedByButton=Boolean(playerSessionMuted);
+let playerVolumeSliderAnimation=null;
+function cancelPlayerVolumeSliderAnimation(){
+ if(!playerVolumeSliderAnimation)return;
+ cancelAnimationFrame(playerVolumeSliderAnimation.frame);
+ playerVolumeSliderAnimation=null;
+}
+function animatePlayerVolumeSlider(video,target){
+ const slider=document.getElementById('volume');
+ cancelPlayerVolumeSliderAnimation();
+ if(!slider)return;
+ target=Math.max(0,Math.min(100,target));
+ const from=Number(slider.value);
+ if(window.matchMedia('(prefers-reduced-motion: reduce)').matches||Math.abs(from-target)<.5){
+  slider.value=String(Math.round(target));
+  showPlayerVolumeFeedback(video);
+  return;
+ }
+ const motion={frame:0,started:null};
+ playerVolumeSliderAnimation=motion;
+ const tick=now=>{
+  if(playerVolumeSliderAnimation!==motion)return;
+  if(!sfPlayerOwnsVideo(video)||!slider.isConnected){cancelPlayerVolumeSliderAnimation();return;}
+  if(motion.started===null)motion.started=now;
+  const fraction=Math.min(1,(now-motion.started)/240);
+  const eased=fraction<.5?4*fraction*fraction*fraction:1-Math.pow(-2*fraction+2,3)/2;
+  slider.value=String(Math.round(from+(target-from)*eased));
+  showPlayerVolumeFeedback(video);
+  if(fraction<1)motion.frame=requestAnimationFrame(tick);
+  else playerVolumeSliderAnimation=null;
+ };
+ motion.frame=requestAnimationFrame(tick);
+}
 function playerVolumeLevel(video){
  if(!video||video.muted||video.volume<=0)return 0;
  const pct=Math.round(video.volume*100);
@@ -6667,8 +6699,8 @@ function updatePlayerVolumeIcon(video){
  button.title=muted?'Unmute':'Mute';
  const slider=document.getElementById('volume');
  if(slider){
-  slider.value=String(Math.round(video.volume*100));
-  slider.setAttribute('aria-valuetext',`${Math.round(video.volume*100)} percent${video.muted?' (muted)':''}`);
+  if(!playerVolumeSliderAnimation)slider.value=String(video.muted?0:Math.round(video.volume*100));
+  slider.setAttribute('aria-valuetext',video.muted&&playerMutedByButton?'Muted':`${video.muted?0:Math.round(video.volume*100)} percent`);
  }
  if(!video.muted&&video.volume>0)playerLastAudibleVolume=video.volume;
 }
@@ -6680,7 +6712,7 @@ function showPlayerVolumeFeedback(video){
  const output=document.getElementById('player-volume-feedback');
  if(!output)return;
  const percentage=video.muted?0:Math.round(video.volume*100);
- output.textContent=percentage+'%';
+ output.textContent=video.muted&&playerMutedByButton?'Muted':percentage+'%';
  output.classList.add('is-visible');
  clearTimeout(playerVolumeFeedbackTimer);
  playerVolumeFeedbackTimer=setTimeout(()=>{
@@ -6768,6 +6800,7 @@ function sfPlayerRetire(){
  clearTimeout(playerControlsTimer);playerControlsTimer=null;
  clearTimeout(playerFocusTimer);playerFocusTimer=null;
  clearTimeout(playerVolumeFeedbackTimer);playerVolumeFeedbackTimer=null;
+ cancelPlayerVolumeSliderAnimation();
  sfPlayerDemoStop();owner.video.pause();resetPlayNextState();
  cancelAnimationFrame(sfPlayMorph.frame);sfPlayMorph.frame=0;
  whPlayerSession=null;isLocalVideoReady=false;
@@ -6807,6 +6840,8 @@ function playerControlsScheduleHide(){
  },PLAYER_CONTROLS_IDLE_MS);
 }
 function initializePlayer(){
+ cancelPlayerVolumeSliderAnimation();
+ playerMutedByButton=Boolean(playerSessionMuted);
  sfPlayerDemoStop();sfPlayerReleaseBrowserVideo();
  const v=document.getElementById('local-video');if(!v)return;
  clearTimeout(playerControlsTimer);playerControlsTimer=null;
@@ -6925,17 +6960,38 @@ function initializePlayer(){
  if(thresholdPreview)thresholdPreview.onchange=()=>{
   if(thresholdPreview.value==='')return;
   const percentage=Number(thresholdPreview.value);
+  cancelPlayerVolumeSliderAnimation();
+  playerMutedByButton=false;
   v.volume=percentage/100;
   v.muted=percentage===0;
   rememberGalleryPlayerVolume(v);
   updatePlayerVolumeIcon(v);
   showPlayerVolumeFeedback(v);
  };
- const volume=document.getElementById('volume');volume.oninput=()=>{
+ const volume=document.getElementById('volume');
+ let volumeGestureStart=null;
+ const captureVolumeStart=()=>{volumeGestureStart=v.volume>0?v.volume:playerLastAudibleVolume;};
+ const clearVolumeStart=()=>{volumeGestureStart=null;};
+ const retainZeroRestore=()=>{
+  // The range's final input may follow pointerup/keyup; preserve the start.
+  if(Number(volume.value)===0&&volumeGestureStart>0)playerLastAudibleVolume=volumeGestureStart;
+ };
+ on(volume,'pointerdown',captureVolumeStart);
+ on(volume,'pointerup',retainZeroRestore);
+ on(volume,'pointercancel',retainZeroRestore);
+ on(volume,'keydown',e=>{
+  if(volumeGestureStart===null&&['ArrowDown','ArrowLeft','ArrowUp','ArrowRight','Home','End','PageDown','PageUp'].includes(e.key))captureVolumeStart();
+ });
+ on(volume,'keyup',retainZeroRestore);
+ on(volume,'blur',()=>{retainZeroRestore();clearVolumeStart();});
+ volume.oninput=()=>{
+  cancelPlayerVolumeSliderAnimation();
+  playerMutedByButton=false;
   if(thresholdPreview)thresholdPreview.value='';
   v.volume=Number(volume.value)/100;
   v.muted=v.volume===0;
   rememberGalleryPlayerVolume(v);
+  if(v.volume===0&&volumeGestureStart>0)playerLastAudibleVolume=volumeGestureStart;
   updatePlayerVolumeIcon(v);
   showPlayerVolumeFeedback(v);
  };
@@ -6943,11 +6999,14 @@ function initializePlayer(){
   if(v.muted||v.volume===0){
    if(v.volume===0)v.volume=playerLastAudibleVolume>0?playerLastAudibleVolume:GALLERY_INITIAL_VOLUME/100;
    v.muted=false;
+   playerMutedByButton=false;
   }else{
    playerLastAudibleVolume=v.volume;
    v.muted=true;
+   playerMutedByButton=true;
   }
   rememberGalleryPlayerVolume(v);
+  animatePlayerVolumeSlider(v,v.muted?0:Math.round(v.volume*100));
   updatePlayerVolumeIcon(v);
   showPlayerVolumeFeedback(v);
  };

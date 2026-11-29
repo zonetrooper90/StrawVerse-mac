@@ -1,7 +1,7 @@
 {
-  "folder": "2026-11-28-player-toolbar-polish-g12-staging-repair",
-  "sha256": "8dd9ad7723deebf43fca14297da5a4df057115842f889f80036d5eff855e45b7",
-  "bytes": 6976308,
+  "folder": "2026-11-29-player-volume-controls-accepted",
+  "sha256": "0a8b15bc97422cd168150532401bda435ff6369dfc168d22b6090568ebd34482",
+  "bytes": 6979188,
   "source_name": "Gallery-current.html",
   "status": "delivered-for-user-testing",
   "note": "Local staging only until GitHub commit and CI verification."

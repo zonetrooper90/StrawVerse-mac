@@ -215,18 +215,17 @@ body[data-theme] .gallery-split-timeline .sf-dl-track-rest,
 #rewind10:active:not(:disabled),
 #forward10:active:not(:disabled){transform:none}
 
-/* Show the actual volume temporarily without affecting the control grid. */
+/* Compact inline feedback: numbers stay beside the slider, not over the video. */
 .player-controls .controls-left{position:relative}
 .player-volume-feedback{
- position:absolute;z-index:5;left:50%;bottom:calc(100% + 10px);
- display:block;min-width:42px;padding:5px 8px;box-sizing:border-box;
- border:1px solid rgba(255,255,255,.20);border-radius:8px;
- background:rgba(17,17,21,.82);color:#faf8fc;
- font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;
- text-align:center;line-height:1.25;white-space:nowrap;
- box-shadow:0 6px 18px rgba(0,0,0,.32);pointer-events:none;
- opacity:0;transform:translateX(-50%);
+ position:static;z-index:auto;display:block;flex:0 0 46px;width:46px;min-width:0;
+ box-sizing:border-box;padding:0;border:0;background:transparent;color:#faf8fc;
+ font-size:11px;font-weight:650;font-variant-numeric:tabular-nums;
+ text-align:right;line-height:1.25;white-space:nowrap;
+ box-shadow:none;pointer-events:none;opacity:0;transform:none;
  transition:opacity 150ms ease
 }
 .player-volume-feedback.is-visible{opacity:1}
+@media(max-width:720px){.player-controls .controls-left .player-volume-feedback{flex-basis:40px;width:40px;font-size:10px}}
+@media(max-width:570px){.player-controls .controls-left .player-volume-feedback{display:none}}
 @media(prefers-reduced-motion:reduce){.player-volume-feedback{transition:none!important}}

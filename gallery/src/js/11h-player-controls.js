@@ -22,6 +22,7 @@ function sfPlayerRetire(){
  clearTimeout(playerControlsTimer);playerControlsTimer=null;
  clearTimeout(playerFocusTimer);playerFocusTimer=null;
  clearTimeout(playerVolumeFeedbackTimer);playerVolumeFeedbackTimer=null;
+ cancelPlayerVolumeSliderAnimation();
  sfPlayerDemoStop();owner.video.pause();resetPlayNextState();
  cancelAnimationFrame(sfPlayMorph.frame);sfPlayMorph.frame=0;
  whPlayerSession=null;isLocalVideoReady=false;
@@ -61,6 +62,8 @@ function playerControlsScheduleHide(){
  },PLAYER_CONTROLS_IDLE_MS);
 }
 function initializePlayer(){
+ cancelPlayerVolumeSliderAnimation();
+ playerMutedByButton=Boolean(playerSessionMuted);
  sfPlayerDemoStop();sfPlayerReleaseBrowserVideo();
  const v=document.getElementById('local-video');if(!v)return;
  clearTimeout(playerControlsTimer);playerControlsTimer=null;
@@ -179,17 +182,38 @@ function initializePlayer(){
  if(thresholdPreview)thresholdPreview.onchange=()=>{
   if(thresholdPreview.value==='')return;
   const percentage=Number(thresholdPreview.value);
+  cancelPlayerVolumeSliderAnimation();
+  playerMutedByButton=false;
   v.volume=percentage/100;
   v.muted=percentage===0;
   rememberGalleryPlayerVolume(v);
   updatePlayerVolumeIcon(v);
   showPlayerVolumeFeedback(v);
  };
- const volume=document.getElementById('volume');volume.oninput=()=>{
+ const volume=document.getElementById('volume');
+ let volumeGestureStart=null;
+ const captureVolumeStart=()=>{volumeGestureStart=v.volume>0?v.volume:playerLastAudibleVolume;};
+ const clearVolumeStart=()=>{volumeGestureStart=null;};
+ const retainZeroRestore=()=>{
+  // The range's final input may follow pointerup/keyup; preserve the start.
+  if(Number(volume.value)===0&&volumeGestureStart>0)playerLastAudibleVolume=volumeGestureStart;
+ };
+ on(volume,'pointerdown',captureVolumeStart);
+ on(volume,'pointerup',retainZeroRestore);
+ on(volume,'pointercancel',retainZeroRestore);
+ on(volume,'keydown',e=>{
+  if(volumeGestureStart===null&&['ArrowDown','ArrowLeft','ArrowUp','ArrowRight','Home','End','PageDown','PageUp'].includes(e.key))captureVolumeStart();
+ });
+ on(volume,'keyup',retainZeroRestore);
+ on(volume,'blur',()=>{retainZeroRestore();clearVolumeStart();});
+ volume.oninput=()=>{
+  cancelPlayerVolumeSliderAnimation();
+  playerMutedByButton=false;
   if(thresholdPreview)thresholdPreview.value='';
   v.volume=Number(volume.value)/100;
   v.muted=v.volume===0;
   rememberGalleryPlayerVolume(v);
+  if(v.volume===0&&volumeGestureStart>0)playerLastAudibleVolume=volumeGestureStart;
   updatePlayerVolumeIcon(v);
   showPlayerVolumeFeedback(v);
  };
@@ -197,11 +221,14 @@ function initializePlayer(){
   if(v.muted||v.volume===0){
    if(v.volume===0)v.volume=playerLastAudibleVolume>0?playerLastAudibleVolume:GALLERY_INITIAL_VOLUME/100;
    v.muted=false;
+   playerMutedByButton=false;
   }else{
    playerLastAudibleVolume=v.volume;
    v.muted=true;
+   playerMutedByButton=true;
   }
   rememberGalleryPlayerVolume(v);
+  animatePlayerVolumeSlider(v,v.muted?0:Math.round(v.volume*100));
   updatePlayerVolumeIcon(v);
   showPlayerVolumeFeedback(v);
  };

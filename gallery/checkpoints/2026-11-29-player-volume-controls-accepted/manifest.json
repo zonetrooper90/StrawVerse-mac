@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "checkpoint": "2026-11-29-player-volume-controls-accepted",
+  "source_name": "Gallery-current.html",
+  "output_filename": "Gallery-current.html",
+  "source_bytes": 6979188,
+  "source_sha256": "0a8b15bc97422cd168150532401bda435ff6369dfc168d22b6090568ebd34482",
+  "compression": "gzip (mtime=0) + base64",
+  "compressed_bytes": 4951991,
+  "compressed_sha256": "209b23a880eadbd0a2db4ef651d1232a7b273a26f9138bcb2c6190a5d747969c",
+  "encoded_chars": 6602656,
+  "parts": [
+    {
+      "file": "parts/part-001.b64",
+      "encoded_chars": 245760,
+      "sha256": "498cdf39061c0fd951ad7e8bd0b030650b11e2d7a9f4db6cfec94c2fb99b3930"
+    },
+    {
+      "file": "parts/part-002.b64",
+      "encoded_chars": 245760,
+      "sha256": "139e588e94e160ee72c039642b03c31995fcc399a2a6ec73b76ec21a08a2a25a"
+    },
+    {
+      "file": "parts/part-003.b64",
+      "encoded_chars": 245760,
+      "sha256": "86bf5cebb7774030fafc26585518c25abba169a55e7221555c3b818e2bdcb6e7"
+    },
+    {
+      "file": "parts/part-004.b64",
+      "encoded_chars": 245760,
+      "sha256": "7b8fb7c53c31a89e7420c2907489d2e774a846941611cef724f5be413166afd0"
+    },
+    {
+      "file": "parts/part-005.b64",
+      "encoded_chars": 245760,
+      "sha256": "ad420f69fb4bd9a0eff61b2c0344b835732623f9bcaa98246413b2e5448ca5a3"
+    },
+    {
+      "file": "parts/part-006.b64",
+      "encoded_chars": 245760,
+      "sha256": "04dee215de25f590dfe1561ade1a98f4bf6a3836c3183a40f9bb9d327d31cd9c"
+    },
+    {
+      "file": "parts/part-007.b64",
+      "encoded_chars": 245760,
+      "sha256": "fc8e102920c9af1e5dd914b87b524e8d48f2a16051980c1d9070af96575109a6"
+    },
+    {
+      "file": "parts/part-008.b64",
+      "encoded_chars": 245760,
+      "sha256": "8fc97bebc2d675783e9285bc9e5f0e47dc58daf61453357defb2128624d53284"
+    },
+    {
+      "file": "parts/part-009.b64",
+      "encoded_chars": 245760,
+      "sha256": "004231d0940de151f0cff33d094b6a4e64c2a0a30ad7129302179aaa549721fa"
+    },
+    {
+      "file": "parts/part-010.b64",
+      "encoded_chars": 245760,
+      "sha256": "4794d58c2c0f41fd0f000b8f91cf10f17997a1554318f6a50c0b7d9a62389b2f"
+    },
+    {
+      "file": "parts/part-011.b64",
+      "encoded_chars": 245760,
+      "sha256": "b7a63f32b2d5ffd9555346d501a64a41d112ac0f41a519d22b21370e4af90cfe"
+    },
+    {
+      "file": "parts/part-012.b64",
+      "encoded_chars": 245760,
+      "sha256": "d2805a4af0442f024f93f818290bf49d23aa92aeca4a90534ea493e0a5392b85"
+    },
+    {
+      "file": "parts/part-013.b64",
+      "encoded_chars": 245760,
+      "sha256": "0594ccc395027434a2bd406635a7548577c08c969713990199487e465261208d"
+    },
+    {
+      "file": "parts/part-014.b64",
+      "encoded_chars": 245760,
+      "sha256": "fcb31a87dce618d98ce0abc2f84990e0c05ab2396f6ba8f08f1889d796aa61e6"
+    },
+    {
+      "file": "parts/part-015.b64",
+      "encoded_chars": 245760,
+      "sha256": "e743c8174b91ac4f29b38420b6f91bcdcf96c5acba8dabffd843faff62a74e09"
+    },
+    {
+      "file": "parts/part-016.b64",
+      "encoded_chars": 245760,
+      "sha256": "68867566f8da4d19e28337ef9b356fb3b2d74b786af1935feeddd7c442ad5d08"
+    },
+    {
+      "file": "parts/part-017.b64",
+      "encoded_chars": 245760,
+      "sha256": "946fbf1211596f7337d1766b59472d500c36933a636e7f312f8e26d7ea5a6135"
+    },
+    {
+      "file": "parts/part-018.b64",
+      "encoded_chars": 245760,
+      "sha256": "17a756a6f1f908aecdd0ca582eede92bc470488636f742d2ba8e4d69eb049003"
+    },
+    {
+      "file": "parts/part-019.b64",
+      "encoded_chars": 245760,
+      "sha256": "5427a642fc536d84822ee3c8d0b9bb47249eae7e38e5ee28e04bbebbc59233fa"
+    },
+    {
+      "file": "parts/part-020.b64",
+      "encoded_chars": 245760,
+      "sha256": "065fd73b5bc333932576c1d11a23671844bc7349a612d339bc33859480b43d24"
+    },
+    {
+      "file": "parts/part-021.b64",
+      "encoded_chars": 245760,
+      "sha256": "64aca649c7c5219ba6aa9513d4e82e00b6e681e5ad001a0d610cdc8f301c33c1"
+    },
+    {
+      "file": "parts/part-022.b64",
+      "encoded_chars": 245760,
+      "sha256": "d2207af21205cf26ff7c35d351bce292146945dab7d4838ae8d8030b4e99f044"
+    },
+    {
+      "file": "parts/part-023.b64",
+      "encoded_chars": 245760,
+      "sha256": "0c66e975a1ab7d62c6fe40be5aaba774aca08728eac4ec2555b49657ce686670"
+    },
+    {
+      "file": "parts/part-024.b64",
+      "encoded_chars": 245760,
+      "sha256": "712d6cf34b177523a85288a251983ab31626fc9f52f3eff1449739c8d0033659"
+    },
+    {
+      "file": "parts/part-025.b64",
+      "encoded_chars": 245760,
+      "sha256": "9cbb605c539a49398c823aa0f303727fd9ece086dcccde6c9a35aefc299c0ce0"
+    },
+    {
+      "file": "parts/part-026.b64",
+      "encoded_chars": 245760,
+      "sha256": "82de6bd79b8bb9fde1661faa88b3129ae713eb82d2a2b10e40beb84a18a49cbc"
+    },
+    {
+      "file": "parts/part-027.b64",
+      "encoded_chars": 212896,
+      "sha256": "3e9cc9d04d2de73239ee049e0755e38130983316d6e5a04f426e52ba82ecfa92"
+    }
+  ],
+  "status": "delivered-for-user-testing",
+  "provenance": "Generated from a locally tested complete HTML file; commit and verify before delivery."
+}
