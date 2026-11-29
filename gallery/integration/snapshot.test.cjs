@@ -109,3 +109,100 @@ test('works against actual SQLite and leaves real data unchanged', () => {
     assert.equal(db.prepare('SELECT COUNT(*) AS c FROM WatchHistory').get().c, before);
   } finally { db.close(); }
 });
+
+
+test('upstream 12.x separate Movies tables preserve the v1 Anime-only read contract', () => {
+  // Faithful SELECT-column fixture derived from upstream StrawVerse's
+  // backend/utils/db.js at ab18b9f6b94c6d4b7d5edca7ef1c66f21a1e4564.
+  // Never connect to a user's database or execute upstream migrations.
+  const { DatabaseSync } = require('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(`
+      CREATE TABLE Anime (
+        id TEXT PRIMARY KEY, folder_name TEXT, title TEXT, type TEXT,
+        provider TEXT, description TEXT, status TEXT, genres TEXT,
+        aired TEXT, image_url TEXT, last_updated DATE, MalID TEXT, CustomTag TEXT
+      );
+      CREATE TABLE MyAnimeList (
+        id TEXT UNIQUE, title TEXT, image TEXT, totalEpisodes INTEGER,
+        lastEpisode INTEGER, watched INTEGER, status TEXT, sortOrder INTEGER,
+        updated_at TEXT, NextEpisodeIn TEXT
+      );
+      CREATE TABLE WatchHistory (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, anime_id TEXT, anime_title TEXT,
+        episode_number NUMERIC, current_time REAL, duration REAL, time_spent REAL,
+        is_completed INTEGER, last_watched TEXT, completed_at TEXT,
+        hidden INTEGER DEFAULT 0, sub_dub TEXT
+      );
+      CREATE TABLE Movies (
+        id TEXT PRIMARY KEY, folder_name TEXT, title TEXT, type TEXT,
+        provider TEXT, description TEXT, status TEXT, genres TEXT,
+        aired TEXT, image_url TEXT, last_updated DATE, CustomTag TEXT,
+        episodes_json TEXT
+      );
+      CREATE TABLE SeriesMovieWatchHistory (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, movie_id TEXT, title TEXT,
+        episode_number NUMERIC, season INTEGER DEFAULT 1, current_time REAL,
+        duration REAL, time_spent REAL, is_completed INTEGER,
+        last_watched TEXT, completed_at TEXT, hidden INTEGER DEFAULT 0,
+        sub_dub TEXT
+      );
+      INSERT INTO Anime (id, title, type, provider, description, status,
+                         image_url, last_updated, MalID)
+        VALUES ('anime:1', 'A v12 Anime', 'Anime', 'fixture',
+                'Synthetic title', 'Ongoing', 'https://example.test/a.jpg',
+                '2026-11-28', 'mal:1');
+      INSERT INTO MyAnimeList (id, totalEpisodes, watched)
+        VALUES ('mal:1', 13, 4);
+      INSERT INTO WatchHistory (id, anime_id, anime_title, episode_number,
+                                current_time, duration, is_completed, last_watched,
+                                hidden, sub_dub)
+        VALUES (11, 'anime:1', 'A v12 Anime', 4, 33, 99, 0,
+                '2026-11-28T13:00:00Z', 0, 'sub'),
+               (12, 'anime:1', 'A v12 Anime', 5, 11, 99, 0,
+                '2026-11-28T14:00:00Z', 1, 'sub');
+      INSERT INTO Movies (id, title, type, provider)
+        VALUES ('movie:1', 'A v12 Movie', 'Movies', 'fixture');
+      INSERT INTO SeriesMovieWatchHistory (id, movie_id, title,
+                                           episode_number, season, current_time,
+                                           duration, is_completed, last_watched,
+                                           hidden)
+        VALUES (21, 'movie:1', 'A v12 Movie', 1, 1, 10, 100, 0,
+                '2026-11-28T15:00:00Z', 0);
+    `);
+    const countsBefore = ['Anime', 'WatchHistory', 'Movies', 'SeriesMovieWatchHistory']
+      .map(table => db.prepare('SELECT COUNT(*) AS c FROM ' + table).get().c);
+    // A read-only connection setting catches any accidental write to these fixtures.
+    db.exec('PRAGMA query_only = ON');
+    const result = readSnapshot(db, {limit: 40});
+    assert.equal(result.contract, 'gallery.snapshot.v1');
+    assert.equal(result.library.length, 1);
+    assert.deepEqual(result.library.map(x => x.id), ['anime:1']);
+    assert.equal(result.library[0].totalEpisodes, 13);
+    assert.equal(result.library[0].watchedEpisodes, 4);
+    assert.deepEqual(result.watchHistory.map(x => x.id), [11]);
+    assert.equal(result.watchHistory[0].mediaId, 'anime:1');
+    assert.equal(result.watchHistory[0].currentSeconds, 33);
+    // This contract is deliberately Anime-only: no movie entries are relabeled.
+    assert.equal(JSON.stringify(result).includes('movie:1'), false);
+    assert.equal(JSON.stringify(result).includes('A v12 Movie'), false);
+    const countsAfter = ['Anime', 'WatchHistory', 'Movies', 'SeriesMovieWatchHistory']
+      .map(table => db.prepare('SELECT COUNT(*) AS c FROM ' + table).get().c);
+    assert.deepEqual(countsAfter, countsBefore);
+  } finally { db.close(); }
+});
+
+test('missing upstream-compatible Anime tables fail closed without creating a schema', () => {
+  const { DatabaseSync } = require('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec('CREATE TABLE Movies (id TEXT PRIMARY KEY, title TEXT)');
+    db.exec("INSERT INTO Movies VALUES ('movie:orphan', 'Only a movie')");
+    db.exec('PRAGMA query_only = ON');
+    assert.throws(() => readSnapshot(db), /no such table: Anime/);
+    const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+      .all().map(row => row.name);
+    assert.deepEqual(tables, ['Movies']);
+  } finally { db.close(); }
+});
