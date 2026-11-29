@@ -9,14 +9,14 @@ api=runpy.run_path("gallery/tools/active-preview-contract.py")
 state=json.loads(Path("gallery/development/active-preview.json").read_text())
 api["validate"](state)
 assert state["promotion"]=={"status":"not-authorized","published_commit":None}
-assert state["baseline"]["checkpoint_folder"]=="2026-11-28-player-toolbar-polish-g12-staging-repair"
-assert state["baseline"]["verified_build_commit"]=="d9e2cd9fa06943c71fa5e34b312a5593c11aef27"
-assert state["baseline"]["full_blob"]=="523455cf6a15b78e0cd6201974b0320c9daf526b"
-assert state["baseline"]["lightweight_blob"]=="4a7da521635634db41eadcd7c9bda7a402542acc"
-assert state["baseline"]["archive_manifest_blob"]=="b9391054483c4332cd370f5ddcf8ae84a46580fe"
+assert state["baseline"]["checkpoint_folder"]=="2026-11-29-player-volume-controls-accepted"
+assert state["baseline"]["verified_build_commit"]=="90794fca14c9a2eeb81da438aeca1edba083d1ff"
+assert state["baseline"]["full_blob"]=="124f59396a2815b561398c5b6d0a7189b004cb21"
+assert state["baseline"]["lightweight_blob"]=="585d01d79596d39f6cc319bf868c9231fbd7678d"
+assert state["baseline"]["archive_manifest_blob"]=="5ac313126aafb7106b9e96438065795c7ffd043f"
 assert state["baseline"]["full_sha256"]==json.loads(Path("gallery/checkpoints/current.json").read_text())["sha256"]
 assert state["baseline"]["full_bytes"]==json.loads(Path("gallery/checkpoints/current.json").read_text())["bytes"]
-assert state["baseline"]["lightweight_sha256"]=="0b5fc52a2d405fa10e2b8ec238b96a26d19b9385b25c6c29acf2f3053d06b7f4"
+assert state["baseline"]["lightweight_sha256"]=="2eb0e4a6d04b5a0c78b1fd312e2ddb221bc8478219654c5b2f99927c3716dc04"
 assert "fast-preview-diagnostic" in state["approved_scopes"]
 assert state["approved_scopes"]["fast-preview-diagnostic"]["source_paths"]==["gallery/src/styles/26-player-icons-and-timelines.css"]
 
@@ -77,10 +77,10 @@ with tempfile.TemporaryDirectory() as temp:
  assert api["embedded_request"].__name__=="embedded_request"
  # The pinned Git blob/HEAD path is validated independently on real preview commits.
  assert "embedded_request" in api
-print("PASS G1.2 active-current-baseline preview contract: strict schema, immutable proof, explicit source hashes, approval, scope, promotion boundary",flush=True)
+print("PASS verified volume-release active-current-baseline preview contract: strict schema, immutable proof, explicit source hashes, approval, scope, promotion boundary",flush=True)
 
 # Newly approved work packages use a narrow Markdown authorization, without
-# editing the G1.2 baseline contract JSON for every independent UI preview.
+# editing the current verified release contract JSON for every independent UI preview.
 documented_heading="## 2026-11-29 — Approved one-chance fast routine Gallery UI iteration"
 documented_slug="2026-11-29-player-skip-hover-batch-01"
 documented_scope_name="player-skip-hover-batch"
