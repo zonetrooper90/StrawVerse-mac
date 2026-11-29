@@ -112,7 +112,7 @@ assert triggers(ip, [".github/workflows/gallery-checkpoint-integrity.yml"])
 
 # All mandatory browser suites, modes, and original exact-build checks remain.
 for value in (
-    "group: full", "group: lightweight", "group: subtitle-preview-modes",
+    "group: full", "group: lightweight", "suite: subtitle-preview-modes",
     "python3 gallery/tools/restore-checkpoint.py --verify-only",
     "python3 gallery/tools/build-gallery.py --check",
     "python3 gallery/tests/test_transitions.py",
@@ -141,3 +141,41 @@ for bad in (
         assert not all(triggers(bad, [p]) for p in application), "Unsafe override accepted"
 assert triggers(bp, [application[0]])
 print("PASS Gallery push path policy: docs-only fast, mixed/source/release full, preview-only isolated; publisher and original gate coverage intact")
+
+# Guard exact nine unchanged scripts/modes in the REQUIRED browser matrix.
+# A job-level failure propagates through the required all-success aggregator.
+expected_matrix = {
+    ("full", "transitions", "gallery/Gallery-current.html"),
+    ("full", "coordinated-fades", "gallery/Gallery-current.html"),
+    ("full", "history-row-maintenance", "gallery/Gallery-current.html"),
+    ("full", "player-settings-regression", "gallery/Gallery-current.html"),
+    ("lightweight", "transitions", "gallery/Gallery-development.html"),
+    ("lightweight", "coordinated-fades", "gallery/Gallery-development.html"),
+    ("lightweight", "history-row-maintenance", "gallery/Gallery-development.html"),
+    ("lightweight", "player-settings-regression", "gallery/Gallery-development.html"),
+    ("both", "subtitle-preview-modes", "''"),
+}
+observed_matrix = re.findall(
+    r"^          - group: ([a-z-]+)\n            suite: ([a-z-]+)\n            html: (\S+)$",
+    BROWSER, re.MULTILINE,
+)
+assert len(observed_matrix) == len(set(observed_matrix)) == 9
+assert set(observed_matrix) == expected_matrix, ("Incomplete mandatory matrix", observed_matrix)
+assert BROWSER.count("    name: browser-routes (") == 1
+assert "    if: ${{ always() }}" in BROWSER and "needs: [browser-routes]" in BROWSER
+assert 'test "$MATRIX_RESULT" = success' in BROWSER
+assert "      fail-fast: false" in BROWSER
+assert "      - name: Verify checkpoint and canonical working file" in BROWSER
+for suite in (
+    "test_transitions.py", "test_coordinated_fades.py",
+    "test_history_row_maintenance.py", "test_player_settings_regression.py",
+    "test_asset_build_modes.py",
+):
+    assert BROWSER.count("python3 gallery/tests/" + suite) == 1, ("Suite duplicated or missing", suite)
+# All unchanged full-build and lightweight original scripts remain mandatory.
+for broken in (
+    expected_matrix - {("full", "history-row-maintenance", "gallery/Gallery-current.html")},
+    expected_matrix - {("lightweight", "player-settings-regression", "gallery/Gallery-development.html")},
+):
+    assert broken != expected_matrix and not set(observed_matrix) == broken
+print("PASS mandatory nine-shard full browser regression preserved with strict all-success aggregate")

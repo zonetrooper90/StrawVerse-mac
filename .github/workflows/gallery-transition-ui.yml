@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   browser-routes:
-    name: browser-routes (${{ matrix.group }})
+    name: browser-routes (${{ matrix.group }} / ${{ matrix.suite }})
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -30,10 +30,31 @@ jobs:
       matrix:
         include:
           - group: full
+            suite: transitions
+            html: gallery/Gallery-current.html
+          - group: full
+            suite: coordinated-fades
+            html: gallery/Gallery-current.html
+          - group: full
+            suite: history-row-maintenance
+            html: gallery/Gallery-current.html
+          - group: full
+            suite: player-settings-regression
             html: gallery/Gallery-current.html
           - group: lightweight
+            suite: transitions
             html: gallery/Gallery-development.html
-          - group: subtitle-preview-modes
+          - group: lightweight
+            suite: coordinated-fades
+            html: gallery/Gallery-development.html
+          - group: lightweight
+            suite: history-row-maintenance
+            html: gallery/Gallery-development.html
+          - group: lightweight
+            suite: player-settings-regression
+            html: gallery/Gallery-development.html
+          - group: both
+            suite: subtitle-preview-modes
             html: ''
     steps:
       - name: Check out exact Gallery commit
@@ -58,16 +79,44 @@ jobs:
           python3 gallery/tools/build-gallery.py --check
       - name: Install pinned Chromium test runner
         uses: ./.github/actions/gallery-browser
-      - name: Test navigation, coordinated fades, Watch History, Player and Settings
-        if: matrix.group != 'subtitle-preview-modes'
+      - name: Run one complete unchanged original browser regression per original HTML mode
         env:
           GALLERY_HTML: ${{ matrix.html }}
+          GALLERY_MODE: ${{ matrix.group }}
+          GALLERY_SUITE: ${{ matrix.suite }}
         run: |
           set -euo pipefail
-          python3 gallery/tests/test_transitions.py "$GALLERY_HTML"
-          python3 gallery/tests/test_coordinated_fades.py "$GALLERY_HTML"
-          python3 gallery/tests/test_history_row_maintenance.py "$GALLERY_HTML"
-          python3 gallery/tests/test_player_settings_regression.py "$GALLERY_HTML"
-      - name: Test both subtitle preview asset modes and geometry parity
-        if: matrix.group == 'subtitle-preview-modes'
-        run: python3 gallery/tests/test_asset_build_modes.py
+          if [[ "$GALLERY_SUITE" == subtitle-preview-modes ]]; then
+            test "$GALLERY_MODE" = both
+            test -z "$GALLERY_HTML"
+          else
+            case "$GALLERY_MODE" in
+              full) test "$GALLERY_HTML" = gallery/Gallery-current.html ;;
+              lightweight) test "$GALLERY_HTML" = gallery/Gallery-development.html ;;
+              *) echo "Unexpected regression HTML mode" >&2; exit 1 ;;
+            esac
+          fi
+          case "$GALLERY_SUITE" in
+            transitions) python3 gallery/tests/test_transitions.py "$GALLERY_HTML" ;;
+            coordinated-fades) python3 gallery/tests/test_coordinated_fades.py "$GALLERY_HTML" ;;
+            history-row-maintenance) python3 gallery/tests/test_history_row_maintenance.py "$GALLERY_HTML" ;;
+            player-settings-regression) python3 gallery/tests/test_player_settings_regression.py "$GALLERY_HTML" ;;
+            subtitle-preview-modes) python3 gallery/tests/test_asset_build_modes.py ;;
+            *) echo "Unknown regression suite" >&2; exit 1 ;;
+          esac
+          echo "PASS: exact committed ${GITHUB_SHA} regression ${GALLERY_MODE}/${GALLERY_SUITE}" >> "$GITHUB_STEP_SUMMARY"
+
+  all-browser-regressions:
+    name: Required complete full/lightweight/subtitle regression gate
+    if: ${{ always() }}
+    needs: [browser-routes]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Reject any failed skipped or canceled original browser suite
+        env:
+          MATRIX_RESULT: ${{ needs.browser-routes.result }}
+        run: |
+          set -euo pipefail
+          test "$MATRIX_RESULT" = success
+          echo "PASS: all nine original full, lightweight and subtitle regression scripts succeeded on one exact GitHub commit" >> "$GITHUB_STEP_SUMMARY"
