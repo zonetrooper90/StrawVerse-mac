@@ -14,30 +14,43 @@ permissions:
 
 jobs:
   mac-electron-preview:
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Record actual runner platform and architecture
+      - name: Verify the actual installed macOS major version (not Xcode)
+        shell: bash
         run: |
+          set -euo pipefail
           sw_vers
           uname -m
           node --version
+          version="$(sw_vers -productVersion)"
+          if [[ "$version" != 27.* ]]; then
+            echo "FAIL: Expected macOS 27.x from xcode-27, got $version" >&2
+            exit 1
+          fi
+          if [[ "$(uname -m)" != "arm64" ]]; then
+            echo "FAIL: Expected Apple Silicon ARM64" >&2
+            exit 1
+          fi
+          echo "Confirmed actual macOS $version (ARM64)"
       - name: Install only a temporary Electron runtime
         run: |
           npm install --prefix "$RUNNER_TEMP/gallery-electron-runtime" --no-save --no-audit --no-fund electron@42.5.0
       - name: Exercise actual Electron renderer and SQLite on macOS
         env:
           GALLERY_MAC_SMOKE_RESULT: ${{ runner.temp }}/gallery-mac-smoke-result.json
+          GALLERY_EXPECTED_MACOS_MAJOR: '27'
         run: |
           "$RUNNER_TEMP/gallery-electron-runtime/node_modules/.bin/electron" gallery/integration/mac-smoke-main.cjs
       - name: Preserve text-only diagnostic evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: gallery-macos-readonly-smoke
+          name: gallery-macos27-readonly-smoke
           path: ${{ runner.temp }}/gallery-mac-smoke-result.json
           if-no-files-found: warn

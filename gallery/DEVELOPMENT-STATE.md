@@ -1272,3 +1272,29 @@ The first Stage 4 baseline rehearsal `45065454668`, job `137340465609`, failed d
 - Intended evidence: Electron and macOS platform/architecture, actual BrowserWindow preload/IPC/DOM text containing visible seeded catalogue/history entries, exclusion of hidden entries, refresh, preserved row counts and teardown. Text-only JSON artifact; no images, app distribution or GUI snapshots. The Mac workflow is advisory and fails closed if the runner has no GUI service or Electron cannot initialize; no blind retries. Actual completion and result must be read from GitHub Actions, not assumed.
 - Existing Gallery full/lightweight HTML, modular source, assets, checkpoint pointer and immutable archive remain unchanged. The previously independently verified exact commit `c785b0f14e31106460821c43ba025b6c9358464b` passed integration 18/18 (`46195051296`), original integrity (`46195051255`) and original browser full/lightweight/subtitle (`46195051250`), all exact SHA.
 - This is not a packaged Mac build, cannot assess visual design correctness on a personal Mac, and cannot confirm the user library. After actual run evidence, either plan a simple guarded download-and-open test build or diagnose the observed macOS runner limitation without over-claiming success.
+
+## 2026-11-29 — macOS 27 compatibility smoke (approved; exact-commit CI pending)
+
+- The user approved changing the advisory real-Electron macOS smoke run from
+  `macos-15` to **`xcode-27` Apple Silicon** after pointing out that 15.8.2
+  evidence does not verify their **27.2.1** Mac. The experiment keeps the same
+  disposable in-memory SQLite fixture, sandboxed preview, IPC/DOM assertions and
+  text-only artifact. The workflow now requires the actual `sw_vers` output
+  to identify **macOS 27.x** on **arm64**, rather than assuming it from a label;
+  the Electron test separately includes the precise observed OS version and
+  fails closed if the major is wrong. GitHub image documentation currently
+  lists macOS **27.0.1** for this runner, but the run's actual log is authoritative.
+- Previously successful **macOS 15.8.2 ARM64** diagnostic smoke
+  `46205848566` on prior exact commit
+  `0bd6392bc9d2a8d957b914fa086ca0ba2b8598ce` proved that
+  specific Electron diagnostic on 15.8.2, not compatibility with 27.x.
+  Its focused contract `46205849237` and integrity `46205848540`
+  both passed; original browser regression `46205848585` was still in
+  progress at the time this stage was prepared, so it must not be
+  preemptively described as passed.
+- This change affects only the experimental workflow/test harness and
+  documentation, not either generated HTML, Gallery modular source, assets,
+  immutable checkpoint, production Electron UI or packaging. A successful
+  27.x smoke is **not** a packaged app, visual acceptance or proof for
+  precisely 27.2.1. GitHub run evidence and both independent original
+  required workflows must pass on the new exact commit.

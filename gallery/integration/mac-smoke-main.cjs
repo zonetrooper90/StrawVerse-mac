@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const { app, BrowserWindow, ipcMain, session } = require('electron');
 const { DatabaseSync } = require('node:sqlite');
 const { openGalleryDataPreview, IPC_CHANNEL } = require('./preview-host.cjs');
@@ -21,6 +22,28 @@ let db;
 let win;
 let done = false;
 const started = Date.now();
+const expectedMajor = process.env.GALLERY_EXPECTED_MACOS_MAJOR || '';
+// Query the operating system itself: Xcode toolchain versions and runner labels
+// are NOT evidence of the actual installed macOS point release.
+let macosVersion;
+try {
+  macosVersion = execFileSync('/usr/bin/sw_vers', ['-productVersion'], {
+    encoding: 'utf8',
+    timeout: 5000,
+  }).trim();
+} catch (error) {
+  console.error('Cannot identify the real macOS version:', error.message);
+  process.exit(1);
+}
+if (!/^\d+\.\d+(?:\.\d+)?$/.test(macosVersion)) {
+  console.error('Unexpected macOS version response:', macosVersion);
+  process.exit(1);
+}
+if (expectedMajor && !macosVersion.startsWith(expectedMajor + '.')) {
+  console.error('Wrong runner OS version:', macosVersion, 'expected', expectedMajor);
+  process.exit(1);
+}
+
 
 function finish(ok, message, evidence = {}) {
   if (done) return;
@@ -31,6 +54,8 @@ function finish(ok, message, evidence = {}) {
     message,
     evidence,
     platform: process.platform,
+    macosVersion,
+    expectedMacosMajor: expectedMajor || null,
     architecture: process.arch,
     electron: process.versions.electron,
     node: process.versions.node,

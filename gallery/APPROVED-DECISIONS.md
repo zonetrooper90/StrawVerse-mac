@@ -690,3 +690,19 @@ Electron renderer + IPC + DOM status on macOS, collect text evidence, fail close
 GUI execution is unavailable, and preserve the original independent Gallery
 verification and last verified full checkpoint. No production app behavior,
 generated Gallery HTML, UI design, artwork, MPV, Rune or checkpoint changes.
+
+## 2026-11-29 — Approved macOS 27 Apple Silicon verification target
+
+After the first real Electron smoke exercise passed on macOS 15.8.2,
+the user correctly noted that it did not establish compatibility with their
+**macOS 27.2.1** installation and said **"do it"** to targeting the official
+`xcode-27` GitHub runner. This authorizes only a narrow, additive/advisory
+27.x compatibility test of the existing read-only Electron diagnostic.
+
+Require direct `sw_vers` evidence of the actual operating-system version and
+fail-closed major-version and ARM64 checks. Do not equate an Xcode toolchain
+version, runner label or 27.0.1 test with **27.2.1** verification. Preserve
+the prior macOS 15 evidence, mandatory original Gallery workflows, both
+released HTML variants, app UI, images, MPV, Rune, original source, and immutable
+checkpoint. No production application release or packaged test app is approved
+in this stage.

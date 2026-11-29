@@ -71,3 +71,24 @@ No user Terminal commands are part of this verification. A separate, safe
 download-and-open app is needed before real-device acceptance. No Apple Silicon
 performance claims, packaging, playback, or user-library compatibility follow from
 this smoke test alone.
+
+## Stage 2c — macOS 27 Apple Silicon compatibility smoke (test pending)
+
+The advisory `.github/workflows/gallery-macos-readonly-smoke.yml` now targets
+GitHub's **`xcode-27` ARM64 runner** instead of `macos-15`. It reads the **actual**
+operating-system version with `sw_vers -productVersion`, fails closed unless the
+major version is **27**, and confirms `arm64` before installing the temporary
+Electron runtime. `mac-smoke-main.cjs` independently reads the real macOS version,
+enforces the expected major, and includes the precise version in its text-only
+JSON result alongside the Electron/IPC/database/DOM evidence.
+
+The previous real Electron smoke run
+[`46205848566`](https://github.com/zonetrooper90/StrawVerse-mac/actions/runs/46205848566)
+was successful on **macOS 15.8.2 ARM64**; that remains historical comparison evidence
+and must not be mistaken for macOS 27 coverage. The exact GitHub 27.x point
+release is determined only by the new run output: choosing `xcode-27` does
+not guarantee **macOS 27.2.1**. Even a passing 27.x test verifies only a
+**disposable test-data diagnostic window**, not the packaged application or
+the user's exact 27.2.1 Mac. A separate download-and-open Mac validation remains
+necessary. The workflow creates no artwork or screenshots and never accesses
+personal data or changes released Gallery files.
