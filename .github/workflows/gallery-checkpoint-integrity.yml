@@ -50,5 +50,5 @@ jobs:
           python3 gallery/tests/test_source_assembly.py
       - name: Verify complete publisher comparison matrices and original gate preservation
         run: python3 -B gallery/tests/test_publisher_comparison_plan.py
-      - name: Verify CI trigger policy: fast documentation, unchanged release gates
+      - name: Verify Gallery CI push trigger policy
         run: python3 -B gallery/tests/test_ci_trigger_policy.py
