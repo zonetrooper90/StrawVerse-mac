@@ -2,19 +2,19 @@
   "schema": 1,
   "status": "active-development-preview-not-release",
   "baseline": {
-    "verified_build_commit": "89382154bbf90af45cf14022a71577057f3a429d",
-    "checkpoint_folder": "2026-11-27-player-settings-in-video-menu-retry",
-    "pointer_blob": "1b1a43b7458a771f537abd53b189cf02110c6162",
-    "full_blob": "79609b5d26e2c8fda39734fe8b4e6e9db09f110b",
-    "full_sha256": "c675a01dc0c1cb128d2a75d7b05d9c11f825a099507f6c362c55db9a2335c5fd",
-    "full_bytes": 6974210,
-    "lightweight_blob": "b9c7898328b07915f68b980bd1f67d6cfecf8d9d",
-    "lightweight_sha256": "c6882fd8ecae8faf0375640aafd7e1c118a9f6b52e2e972cc1e6ece1f27ac287",
-    "lightweight_bytes": 658520,
+    "verified_build_commit": "d9e2cd9fa06943c71fa5e34b312a5593c11aef27",
+    "checkpoint_folder": "2026-11-28-player-toolbar-polish-g12-staging-repair",
+    "pointer_blob": "d63c3a72fdf8c28638c56a425876fcdd2894032e",
+    "full_blob": "523455cf6a15b78e0cd6201974b0320c9daf526b",
+    "full_sha256": "8dd9ad7723deebf43fca14297da5a4df057115842f889f80036d5eff855e45b7f4",
+    "full_bytes": 6976308,
+    "lightweight_blob": "4a7da521635634db41eadcd7c9bda7a402542acc",
+    "lightweight_sha256": "0b5fc52a2d405fa10e2b8ec238b96a26d19b9385b25c6c29acf2f3053d06b7f4",
+    "lightweight_bytes": 660618,
     "manifest_blob": "1c61099236e2f25cdb8203172ebb6538317a5044",
-    "archive_manifest_blob": "4ee368433182840302f956679f0e24712dda3362",
-    "integrity_run": 45917837076,
-    "browser_run": 45917839149
+    "archive_manifest_blob": "b9391054483c4332cd370f5ddcf8ae84a46580fe",
+    "integrity_run": 46167926679,
+    "browser_run": 46167928479
   },
   "mode": "baseline-only",
   "request": null,
@@ -23,16 +23,11 @@
     "published_commit": null
   },
   "approved_scopes": {
-    "player-toolbar-polish": {
-      "approval_heading": "## 2026-11-27 — Approved current-release lightweight-first workflow and seven-item Player/toolbar polish",
-      "slug_prefix": "2026-11-27-player-toolbar-polish",
+    "fast-preview-diagnostic": {
+      "approval_heading": "## 2026-11-29 — Approved durable current-release fast-preview handoff and disposable diagnostic exercise",
+      "slug_prefix": "2026-11-29-fast-preview-diagnostic",
       "source_paths": [
-        "gallery/src/js/11f-player-motion.js",
-        "gallery/src/styles/26-player-icons-and-timelines.css",
-        "gallery/src/js/11b-player-page.js",
-        "gallery/src/js/11g-player-playback.js",
-        "gallery/src/js/11h-player-controls.js",
-        "gallery/src/styles/28-unified-headers-and-history-frame.css"
+        "gallery/src/styles/26-player-icons-and-timelines.css"
       ]
     }
   }

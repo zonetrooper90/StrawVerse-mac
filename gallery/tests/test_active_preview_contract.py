@@ -9,9 +9,16 @@ api=runpy.run_path("gallery/tools/active-preview-contract.py")
 state=json.loads(Path("gallery/development/active-preview.json").read_text())
 api["validate"](state)
 assert state["promotion"]=={"status":"not-authorized","published_commit":None}
-assert state["baseline"]["checkpoint_folder"]=="2026-11-27-player-settings-in-video-menu-retry"
-assert state["baseline"]["verified_build_commit"]=="89382154bbf90af45cf14022a71577057f3a429d"
-assert "player-toolbar-polish" in state["approved_scopes"]
+assert state["baseline"]["checkpoint_folder"]=="2026-11-28-player-toolbar-polish-g12-staging-repair"
+assert state["baseline"]["verified_build_commit"]=="d9e2cd9fa06943c71fa5e34b312a5593c11aef27"
+assert state["baseline"]["full_blob"]=="523455cf6a15b78e0cd6201974b0320c9daf526b"
+assert state["baseline"]["lightweight_blob"]=="4a7da521635634db41eadcd7c9bda7a402542acc"
+assert state["baseline"]["archive_manifest_blob"]=="b9391054483c4332cd370f5ddcf8ae84a46580fe"
+assert state["baseline"]["full_sha256"]==json.loads(Path("gallery/checkpoints/current.json").read_text())["sha256"]
+assert state["baseline"]["full_bytes"]==json.loads(Path("gallery/checkpoints/current.json").read_text())["bytes"]
+assert state["baseline"]["lightweight_sha256"]=="0b5fc52a2d405fa10e2b8ec238b96a26d19b9385b25c6c29acf2f3053d06b7f4"
+assert "fast-preview-diagnostic" in state["approved_scopes"]
+assert state["approved_scopes"]["fast-preview-diagnostic"]["source_paths"]==["gallery/src/styles/26-player-icons-and-timelines.css"]
 
 def invalid(modify):
  broken=copy.deepcopy(state)
@@ -30,13 +37,13 @@ invalid(lambda s:s["baseline"].update(browser_run=0))
 invalid(lambda s:s["baseline"].update(checkpoint_folder="../../unsafe"))
 invalid(lambda s:s.update(mode="approved-source-only"))
 invalid(lambda s:s.update(approved_scopes={}))
-invalid(lambda s:s["approved_scopes"]["player-toolbar-polish"].update(source_paths=["gallery/assets/x.png"]))
+invalid(lambda s:s["approved_scopes"]["fast-preview-diagnostic"].update(source_paths=["gallery/assets/x.png"]))
 invalid(lambda s:s.update(request={}))
 dummy={
- "slug":"2026-11-27-player-toolbar-polish",
- "scope":"player-toolbar-polish",
+ "slug":"2026-11-29-fast-preview-diagnostic",
+ "scope":"fast-preview-diagnostic",
  "script_blob":"a"*40,
- "approval_heading":state["approved_scopes"]["player-toolbar-polish"]["approval_heading"],
+ "approval_heading":state["approved_scopes"]["fast-preview-diagnostic"]["approval_heading"],
  "base_source_blobs":{"gallery/src/styles/26-player-icons-and-timelines.css":"d"*40},
  "source_blobs":{"gallery/src/styles/26-player-icons-and-timelines.css":"b"*40},
  "preview_sha256":"c"*64,"preview_bytes":123
@@ -70,4 +77,4 @@ with tempfile.TemporaryDirectory() as temp:
  assert api["embedded_request"].__name__=="embedded_request"
  # The pinned Git blob/HEAD path is validated independently on real preview commits.
  assert "embedded_request" in api
-print("PASS active-current-baseline preview contract: strict schema, immutable proof, explicit source hashes, approval, scope, promotion boundary",flush=True)
+print("PASS G1.2 active-current-baseline preview contract: strict schema, immutable proof, explicit source hashes, approval, scope, promotion boundary",flush=True)
