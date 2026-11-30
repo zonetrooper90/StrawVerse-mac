@@ -1,0 +1,123 @@
+name: Gallery offline macOS diagnostic package
+
+on:
+  push:
+    branches:
+      - gallery/development-clean
+    paths:
+      - gallery/diagnostic-mac/**
+      - .github/workflows/gallery-macos-offline-diagnostic.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+      - name: Syntax, source isolation and disposable SQLite compatibility tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for script in main.cjs reader.cjs preload.cjs renderer.js; do
+            node --check "gallery/diagnostic-mac/$script"
+          done
+          node --test gallery/diagnostic-mac/reader.test.cjs
+          python3 - <<'PY'
+          import json, pathlib
+          p=pathlib.Path('gallery/diagnostic-mac')
+          package=json.loads((p/'package.json').read_text())
+          allow={'main.cjs','reader.cjs','preload.cjs','renderer.js','index.html','snapshot.cjs','package.json'}
+          assert set(package['build']['files'])==allow
+          assert package['build']['appId']=='dev.gallery.library-diagnostic'
+          assert package['build']['mac']['identity']=='-'
+          assert package['build']['asar']
+          print('Isolated allowlisted app package validated')
+          PY
+
+  mac-package:
+    needs: offline-audit
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+      - name: Assert actual macOS 27 Apple Silicon runner
+        run: |
+          set -euo pipefail
+          sw_vers
+          uname -m
+          [[ "$(sw_vers -productVersion)" == 27.* ]]
+          [[ "$(uname -m)" == arm64 ]]
+      - name: Assemble isolated allowlisted app outside repository checkout
+        run: |
+          set -euo pipefail
+          STAGE="$RUNNER_TEMP/gallery-offline-diagnostic"
+          mkdir -p "$STAGE"
+          cp gallery/diagnostic-mac/{package.json,main.cjs,reader.cjs,preload.cjs,index.html,renderer.js} "$STAGE/"
+          cp gallery/integration/snapshot.cjs "$STAGE/snapshot.cjs"
+          cmp gallery/integration/snapshot.cjs "$STAGE/snapshot.cjs"
+          npm install --prefix "$STAGE" --no-audit --no-fund
+      - name: Package separate ad-hoc-signed Apple Silicon application
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/gallery-offline-diagnostic"
+          npm run package:mac
+          APP="$(find dist -maxdepth 3 -type d -name 'Gallery Library Diagnostic.app' -print -quit)"
+          test -n "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          test -s dist/Gallery-Library-Diagnostic-0.0.1-arm64.zip
+          test -s "$APP/Contents/Resources/app.asar"
+          test ! -e "$APP/Contents/Resources/app/backend"
+          shasum -a 256 dist/Gallery-Library-Diagnostic-0.0.1-arm64.zip
+          stat -f '%z bytes' dist/Gallery-Library-Diagnostic-0.0.1-arm64.zip
+      - name: Launch actual packaged GUI on the macOS runner
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/gallery-offline-diagnostic"
+          APP="$(find dist -maxdepth 3 -type d -name 'Gallery Library Diagnostic.app' -print -quit)"
+          EXE="$APP/Contents/MacOS/Gallery Library Diagnostic"
+          test -x "$EXE"
+          "$EXE" > "$RUNNER_TEMP/gallery-diagnostic-launch.log" 2>&1 &
+          PID=$!
+          sleep 7
+          if ! kill -0 "$PID" 2>/dev/null; then
+            echo "Packaged diagnostic exited unexpectedly" >&2
+            exit 1
+          fi
+          kill "$PID" || true
+          wait "$PID" || true
+          echo "Packaged offline diagnostic remained alive for seven seconds"
+      - name: Generate exact app archive provenance without personal data
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/gallery-offline-diagnostic"
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,subprocess
+          p=pathlib.Path('dist/Gallery-Library-Diagnostic-0.0.1-arm64.zip')
+          data=p.read_bytes()
+          meta={'commit':os.environ['GITHUB_SHA'],'artifact':p.name,'bytes':len(data),
+                'sha256':hashlib.sha256(data).hexdigest(),
+                'macos':subprocess.check_output(['sw_vers','-productVersion'],text=True).strip(),
+                'arch':'arm64','signed':'ad-hoc (not notarized)',
+                'db_access':'user-selected disposable copy; source read-only; transient sqlite backup'}
+          pathlib.Path('dist/gallery-diagnostic-provenance.json').write_text(json.dumps(meta,indent=2)+'\n')
+          print(json.dumps(meta,indent=2))
+          PY
+      - name: Upload temporary user-test app and non-sensitive provenance
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Gallery-Offline-Mac-Diagnostic
+          path: |
+            ${{ runner.temp }}/gallery-offline-diagnostic/dist/Gallery-Library-Diagnostic-0.0.1-arm64.zip
+            ${{ runner.temp }}/gallery-offline-diagnostic/dist/gallery-diagnostic-provenance.json
+          if-no-files-found: error
+          retention-days: 14

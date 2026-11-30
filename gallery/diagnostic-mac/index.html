@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Gallery Library Diagnostic</title>
+<style>
+:root{color-scheme:dark;font:15px system-ui,-apple-system,sans-serif;background:#111720;color:#e5edf6}
+body{margin:0;padding:40px 42px}main{max-width:640px;margin:auto}h1{font-size:26px;margin:6px 0 14px;letter-spacing:-.02em}h2{font-size:16px;margin:28px 0 8px}p,li{line-height:1.55;color:#b8c8d8}small{color:#8ecde9;font-size:11px;font-weight:700;letter-spacing:.13em;text-transform:uppercase}
+button{background:#345873;border:1px solid #6b95a9;color:#fff;padding:13px 18px;font:inherit;border-radius:11px;cursor:pointer;margin-top:8px}button:hover:not(:disabled){background:#416d8a}button:disabled{opacity:.6;cursor:wait}button:focus-visible{outline:2px solid #a8e1ff;outline-offset:3px}
+#status{padding:14px;border:1px solid #344556;border-radius:12px;background:#1a2934;min-height:44px;margin-top:20px}
+.results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.results div{border:1px solid #344556;background:#19232f;padding:15px;border-radius:12px}
+.results strong{display:block;font-size:24px}.results span{display:block;font-size:12px;color:#b8c8d8}
+ul{padding-left:22px}#result{display:none}footer{margin-top:24px;font-size:12px;color:#a6b6c8}
+</style><script src="./renderer.js" defer></script></head><body><main>
+<small>Gallery • Offline compatibility check</small>
+<h1>Inspect a safe library copy</h1>
+<p>Use this separate temporary app to check whether Gallery can read your StrawVerse Anime catalogue and Watch History. The results stay on this Mac.</p>
+<h2>Before choosing a file</h2>
+<ul>
+<li>Quit StrawVerse completely.</li>
+<li>Use a disposable, consistent SQLite backup of your library, not the active database. A plain file copy while StrawVerse is running may miss recent history.</li>
+<li>This utility reads your selected file without modifying it, makes a temporary SQLite snapshot and deletes that snapshot immediately after inspection.</li>
+</ul>
+<button id="choose" type="button">Choose database copy…</button>
+<p id="status" role="status" aria-live="polite">No database selected. No files have been inspected.</p>
+<section id="result" aria-label="Compatibility results">
+<h2>Local read-only results</h2>
+<div class="results">
+<div><strong id="anime">—</strong><span>Anime titles</span></div>
+<div><strong id="history">—</strong><span>Visible history entries</span></div>
+<div><strong id="progress">—</strong><span>History entries with progress</span></div>
+</div><p>Gallery snapshot v1 was read successfully. Counts are limited to the first 40 records per section; this does not change any watch progress.</p>
+</section>
+<footer>No uploads, network requests, playback, database updates or saved diagnostic reports. This ad-hoc-signed developer test is separate from the released Gallery and StrawVerse apps.</footer>
+</main></body></html>
