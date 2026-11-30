@@ -1,69 +1,86 @@
-# Gallery A2 temporary local Mac test (not a release)
+# Gallery A2 temporary Mac test — native ad-hoc-signed DMG
 
-This is the narrow Apple Silicon fallback when GitHub's hosted macOS 27 and
-macOS 26 runners cannot allocate a machine. It uses a Linux CI runner to
-cross-package the **existing approved A2 Electron shell and Gallery interface**
-as a self-contained macOS .app. The .app does not run or import StrawVerse and
-does not contact streaming providers or download media.
+**Development-only local test. Not the released Gallery, not StrawVerse,
+not Apple-notarized, and not a fully verified Gallery milestone.**
 
-The bundle is **unsigned and not notarized**, and Linux cannot launch it as a
-real Mac app. GitHub CI verifies its sources, structure, architecture,
-executable, renderer checksums and compressed archive. **A macOS user must
-still validate opening, navigation and reload locally.** Even after that
-user test the project's mandatory macOS 27 GitHub workflows are not waived,
-and this is not a full verified milestone or distribution channel.
+The previous Linux-cross-packaged, **unsigned ZIP was rejected by the user's
+Mac** with a "damaged and can't be opened" warning. Its archive CRC was valid
+but it had no code-signature seal. **Do not distribute or recommend that old
+ZIP again.** A code-signature/Gatekeeper incompatibility is the leading
+hypothesis, but no macOS security-assessment logs were collected and the exact
+reason is not conclusively known.
 
-The bundle identifier is **dev.gallery.a2-local-test**, visibly named
-"Gallery A2 Local Test". It uses only an independent Gallery-owned
-Gallery-A2-Local-Test/gallery.sqlite directory under the user's macOS
-Application Support. Initial Library/Watch History are intentionally empty;
-this does not import a StrawVerse database. The test only exposes a
-read-only Gallery-owned data snapshot through exact-main-frame IPC, with
-no renderer write command, no network requests and no providers/MPV.
+The replacement deliberately reuses the already **proven repository
+macOS 27 Electron Builder** path from gallery-macos-offline-diagnostic.yml:
+assemble the strictly allowlisted Gallery A2 application, build an Apple
+Silicon DMG using Electron Builder 26.15.3 and Electron 42.5.0, apply an
+**ad-hoc macOS code signature**, verify that signature, verify and mount the
+DMG, verify the signature inside the mounted image, and execute the *packaged
+Mac GUI* on the real GitHub macOS 27 ARM64 runner. The GUI itself reports a
+read-only Gallery-owned empty-database snapshot check, security boundary,
+absence of fictional demo entries and embedded-HTML reload. Upload only if
+these Mac checks all pass, with exact commit, SHA-256, byte count and a
+test-only provenance document.
 
-## How to get the test app
+**Ad-hoc signing is not Developer ID signing or Apple notarization.** macOS
+Gatekeeper may still require individual manual Open approval. Even if these
+checks pass on GitHub, the user's actual Mac must also open the app before
+local acceptance. Never describe a Linux-built unsigned artifact or
+a macOS 26 advisory test as a verified macOS 27 release.
 
-Once the Linux workflow has **successfully completed**, open the Actions run
-for "Gallery A2 temporary Apple Silicon test package" and select the artifact
-named Gallery-A2-Local-Test-arm64-UNSIGNED. GitHub downloads an outer artifact
-ZIP containing Gallery-A2-Local-Test-arm64.zip and two small evidence files.
-Extract the outer ZIP and then the inner app ZIP, which preserves the macOS
-.app bundle's executable permissions and framework symlinks.
+## Separation and data safety
 
-There is currently no safe one-click signed DMG delivery without a working
-Mac build/notarization path. This extra ZIP extraction is a temporary
-infrastructure workaround, not the intended Gallery delivery experience.
+- Test-app display name: Gallery A2 Local Test
+- Separate bundle ID: dev.gallery.a2-local-test
+- Own macOS Application Support folder: Gallery-A2-Local-Test
+- Empty Gallery-owned SQLite schema only (no StrawVerse DB discovery or import)
+- Existing bounded read-only gallery.snapshot.v1 IPC, exact trusted renderer
+  frame, sandbox, context isolation and blocked network/navigation/permissions
+- No provider extensions, streaming, MPV, downloads, backend server,
+  user-visible data writes, external assets or runtime Python
+- Routine source-first HTML changes continue in the **unpackaged** A2
+  development shell. Cmd+R in the Mac test DMG merely reloads its embedded
+  committed HTML; it cannot fetch updated code.
 
-On the Mac, double-click Gallery A2 Local Test.app. macOS Gatekeeper may
-block it because it is unsigned; if the user's Mac permits a one-time
-exception, the supported UI path is to try opening the app, then visit
-**System Settings -> Privacy & Security -> Open Anyway** and confirm the
-exception for this exact downloaded test app. Do **not** disable Gatekeeper
-globally and do **not** run commands to bypass the system's security checks.
-If it remains blocked or says it is damaged, stop and report that result.
+No change to the original Gallery full/lightweight HTML, approved source
+or animations, artwork/assets, immutable checkpoint, production Mac app or
+native release verification workflows.
 
-To test: ensure the app opens its Library, shows no fabricated entries,
-navigate between Library / Watch History / Discover, press Cmd+R (reload
-the EMBEDDED interface, not source-rebuild), and quit/reopen. The app does
-not yet acquire titles, stream, download or import a StrawVerse library.
-Please report your actual macOS version and any error wording/screenshots
-if the test fails.
+## Download and local user acceptance — only after the native CI passes
 
-**Source changes** still use the separate A2 DEVELOPMENT Electron shell and
-its fast source-reload mechanism. The temporary bundled test app has a frozen
-interface from one exact commit; updating that packaged app requires a new
-package, not an inline update.
+Open the successful GitHub Actions run called
+"Gallery A2 temporary native macOS ad-hoc-signed DMG", and select
+"Gallery-A2-Local-Test-ADHOC-SIGNED-DMG" in the Artifacts section.
+Extract GitHub's wrapper ZIP to get the DMG. Open the DMG, and launch the
+test app. It should show an empty local Gallery Library, allow navigation,
+and reload its frozen interface with Cmd+R. There is deliberately no
+StrawVerse library import.
 
-## Implementation and verification
+A properly ad-hoc-signed Mac app may still prompt macOS Security & Privacy
+for approval because it is not notarized; use only the normal system controls
+where available. If macOS says it is damaged or refuses to open, stop and
+report the precise warning. **Do not disable Gatekeeper globally, clear
+quarantine in Terminal, or force bypass a security rejection.**
 
-- Stage from a disposable checkout:
-  python3 gallery/mac-local-test/stage-package.py --out /tmp/gallery-a2-package-stage
-- Run structural tests: python3 gallery/mac-local-test/test_stage.py
-- Check host tests: node --test gallery/standalone-mac/host.test.cjs
-- The dedicated Ubuntu workflow packages Electron 42.5.0 darwin-arm64
-  using @electron/packager 19.0.5 and a distinct test bundle identifier.
-- The archived zip uses zip -y to preserve symlinks, verifies with unzip,
-  checks Info.plist and Mach-O architecture, and records SHA-256/provenance.
-- No repository HTML/source, assets, checkpoint, main app, original A2/macOS
-  workflows or native StrawVerse files are changed by the staging process.
-- Avoid any claim of Mac executable verification from Linux structural checks.
+Note: macOS GitHub-hosted runners were not allocating for the original A2
+xcode-27 and macos-26 jobs; both canceled after approximately 15 minutes
+without starting. The new native workflow may encounter the same external
+capacity problem. **If a runner is never allocated, no DMG is delivered.**
+A runner-allocation failure is not an application test result and must not
+trigger an unbounded retry or another Linux unsigned fallback.
+
+## Verification chain
+
+- Ubuntu source/checkpoint validation, exact package allowlist, isolated
+  renderer build and existing IPC/host security tests
+- macOS 27 ARM64 native packaging and actual Mach-O executable check
+- Electron Builder ad-hoc codesign, strict/deep code-seal validation
+- macOS hdiutil verification, mounted DMG bundle signature and unique app ID
+- *Packaged* Electron GUI test; renderer must report ready with empty
+  Gallery-owned Library and visible History, no demo seeds, only the bounded
+  read-only IPC bridge, no renderer Node, and working embedded HTML reload
+  without changing the Gallery-owned SQLite database
+- Archive checksum + exact-commit build provenance; artifact only on success
+- No user-installed app acceptance or official milestone until the user
+  actually opens and confirms it; full release still needs existing
+  exact-commit dual-HTML/checkpoint/independent workflow safeguards.

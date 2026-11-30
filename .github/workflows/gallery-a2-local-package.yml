@@ -1,4 +1,4 @@
-name: Gallery A2 temporary Apple Silicon test package
+name: Gallery A2 temporary native macOS ad-hoc-signed DMG
 
 on:
   push:
@@ -12,9 +12,9 @@ permissions:
   contents: read
 
 jobs:
-  cross-package-unsigned-test-app:
+  source-and-checkpoint:
     runs-on: ubuntu-26.04
-    timeout-minutes: 18
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v7.1.0
@@ -29,7 +29,7 @@ jobs:
           set -euo pipefail
           python3 gallery/tools/restore-checkpoint.py --verify-only
           python3 gallery/tools/build-gallery.py --check
-      - name: Run existing A2 host security tests and syntax check
+      - name: Validate isolated A2 app and security contract
         shell: bash
         run: |
           set -euo pipefail
@@ -37,65 +37,148 @@ jobs:
           node --check gallery/standalone-mac/host.cjs
           node --check gallery/standalone-mac/preload.cjs
           node --test gallery/standalone-mac/host.test.cjs
-      - name: Validate fail-closed read-only Gallery test staging
-        shell: bash
-        run: |
-          set -euo pipefail
           python3 gallery/mac-local-test/test_stage.py
           python3 gallery/mac-local-test/stage-package.py --out "$RUNNER_TEMP/gallery-a2-stage"
           python3 gallery/tools/build-gallery.py --check
-      - name: Cross-package isolated Electron 42 macOS ARM64 bundle on Linux
+          git diff --exit-code -- gallery/src gallery/assets gallery/Gallery-current.html gallery/Gallery-development.html gallery/checkpoints/current.json
+
+  native-mac-package:
+    needs: source-and-checkpoint
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+      - name: Require actual macOS 27 Apple Silicon runner
         shell: bash
         run: |
           set -euo pipefail
-          npm install --prefix "$RUNNER_TEMP/gallery-a2-packager-tools" --no-save --no-audit --no-fund @electron/packager@19.0.5
-          "$RUNNER_TEMP/gallery-a2-packager-tools/node_modules/.bin/electron-packager" \
-            "$RUNNER_TEMP/gallery-a2-stage/app" "Gallery A2 Local Test" \
-            --platform=darwin --arch=arm64 --electron-version=42.5.0 \
-            --out="$RUNNER_TEMP/gallery-a2-package" --overwrite --asar \
-            --no-prune --app-bundle-id=dev.gallery.a2-local-test \
-            --app-version=0.0.0-test.1
-      - name: Check actual ARM64 Mach-O bundle, separate ID and embedded source
+          sw_vers
+          uname -m
+          [[ "$(sw_vers -productVersion)" == 27.* ]]
+          [[ "$(uname -m)" == arm64 ]]
+      - name: Stage isolated source-generated A2 app outside repository checkout
         shell: bash
         run: |
           set -euo pipefail
-          root="$RUNNER_TEMP/gallery-a2-package/Gallery A2 Local Test-darwin-arm64"
-          bundle="$root/Gallery A2 Local Test.app"
-          test -d "$bundle"
-          test -f "$bundle/Contents/Resources/app.asar"
-          test -f "$bundle/Contents/Info.plist"
-          test -x "$bundle/Contents/MacOS/Gallery A2 Local Test"
-          file "$bundle/Contents/MacOS/Gallery A2 Local Test"
-          file "$bundle/Contents/MacOS/Gallery A2 Local Test" | grep -E "Mach-O.*arm64"
-          GALLERY_A2_PACKAGE_APP="$bundle" python3 - <<'PY'
-          import os, plistlib
-          from pathlib import Path
-          app = Path(os.environ["GALLERY_A2_PACKAGE_APP"])
-          with (app / "Contents/Info.plist").open("rb") as file:
-              info = plistlib.load(file)
-          assert info["CFBundleIdentifier"] == "dev.gallery.a2-local-test", info
-          print("Cross-packaged macOS ARM64 test bundle:", info["CFBundleIdentifier"])
+          python3 gallery/mac-local-test/stage-package.py --out "$RUNNER_TEMP/gallery-a2-native-stage"
+          test -f "$RUNNER_TEMP/gallery-a2-native-stage/app/standalone-mac/Gallery-A2-Test.html"
+          test -f "$RUNNER_TEMP/gallery-a2-native-stage/app/integration/gallery-store.cjs"
+          npm install --prefix "$RUNNER_TEMP/gallery-a2-native-stage/app" --no-audit --no-fund
+      - name: Package ad-hoc-signed Apple Silicon DMG using proven Electron Builder
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/gallery-a2-native-stage/app"
+          npm run package:mac
+          APP="$(find dist -maxdepth 3 -type d -name 'Gallery A2 Local Test.app' -print -quit)"
+          test -n "$APP"
+          test -s "dist/Gallery-A2-Local-Test-0.0.0-test.1-arm64.dmg"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dv --verbose=2 "$APP" 2>&1 | grep -F 'Signature=adhoc'
+          hdiutil verify "dist/Gallery-A2-Local-Test-0.0.0-test.1-arm64.dmg"
+          test -s "$APP/Contents/Resources/app.asar"
+          test ! -e "$APP/Contents/Resources/app/backend"
+      - name: Verify exact test bundle ID, ARM64 executable and signed DMG contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/gallery-a2-native-stage/app"
+          APP="$(find dist -maxdepth 3 -type d -name 'Gallery A2 Local Test.app' -print -quit)"
+          test -n "$APP"
+          PLIST="$APP/Contents/Info.plist"
+          test -f "$PLIST"
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$PLIST")
+          test "$BUNDLE_ID" = dev.gallery.a2-local-test
+          EXE=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$PLIST")
+          BIN="$APP/Contents/MacOS/$EXE"
+          test -x "$BIN"
+          lipo -archs "$BIN" | grep -Eq '(^|[[:space:]])arm64($|[[:space:]])'
+          if lipo -archs "$BIN" | grep -q x86_64; then
+            echo "Unexpected Intel slice" >&2
+            exit 1
+          fi
+          MOUNT="$RUNNER_TEMP/gallery-a2-dmg-mount"
+          mkdir -p "$MOUNT"
+          hdiutil attach -readonly -nobrowse -quiet -mountpoint "$MOUNT" \
+            "dist/Gallery-A2-Local-Test-0.0.0-test.1-arm64.dmg"
+          trap 'hdiutil detach -quiet "$MOUNT" || true' EXIT
+          codesign --verify --deep --strict --verbose=2 "$MOUNT/Gallery A2 Local Test.app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$MOUNT/Gallery A2 Local Test.app/Contents/Info.plist")" = dev.gallery.a2-local-test
+          hdiutil detach -quiet "$MOUNT"
+          trap - EXIT
+      - name: Launch actual packaged Gallery GUI, check read-only snapshot and reload
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/gallery-a2-native-stage/app"
+          APP="$(find dist -maxdepth 3 -type d -name 'Gallery A2 Local Test.app' -print -quit)"
+          test -n "$APP"
+          EXE="$APP/Contents/MacOS/Gallery A2 Local Test"
+          test -x "$EXE"
+          export GALLERY_A2_PACKAGED_SMOKE_RESULT="$RUNNER_TEMP/gallery-a2-packaged-smoke.json"
+          set +e
+          "$EXE" > "$RUNNER_TEMP/gallery-a2-packaged-launch.log" 2>&1
+          EXIT_CODE=$?
+          set -e
+          if [[ "$EXIT_CODE" -ne 0 ]]; then
+            echo "Packaged GUI launch/renderer smoke failed with exit $EXIT_CODE" >&2
+            tail -80 "$RUNNER_TEMP/gallery-a2-packaged-launch.log" >&2
+            exit 1
+          fi
+          GALLERY_A2_PACKAGED_SMOKE_RESULT="$GALLERY_A2_PACKAGED_SMOKE_RESULT" python3 - <<'PY'
+          import json, os, pathlib
+          result = json.loads(pathlib.Path(os.environ["GALLERY_A2_PACKAGED_SMOKE_RESULT"]).read_text())
+          assert result["ok"] is True, result
+          assert result["message"] == "PACKAGED_A2_EMPTY_GALLERY_RELOAD_AND_IPC_PASSED", result
+          assert result["packaged"] is True and result["platform"] == "darwin" and result["arch"] == "arm64", result
+          assert result["disposableGalleryDataOnly"] is True, result
+          assert result["evidence"]["sameGalleryDatabaseBytes"] is True, result
+          print("REAL_PACKAGED_MACOS_A2_RENDERER_AND_READ_ONLY_RELOAD_PASSED")
           PY
-      - name: Archive preserving macOS executable modes and framework symlinks
+      - name: Record exact signed DMG provenance and source isolation
         shell: bash
         run: |
           set -euo pipefail
-          export OUTPUT="$RUNNER_TEMP/gallery-a2-output"
-          mkdir -p "$OUTPUT"
-          cd "$RUNNER_TEMP/gallery-a2-package/Gallery A2 Local Test-darwin-arm64"
-          zip -qry "$OUTPUT/Gallery-A2-Local-Test-arm64.zip" "Gallery A2 Local Test.app"
-          unzip -tq "$OUTPUT/Gallery-A2-Local-Test-arm64.zip"
-          cp "$RUNNER_TEMP/gallery-a2-stage/PROVENANCE.json" "$OUTPUT/PROVENANCE.json"
-          cd "$OUTPUT"
-          sha256sum Gallery-A2-Local-Test-arm64.zip PROVENANCE.json > SHA256SUMS.txt
-          cat SHA256SUMS.txt
+          cd "$RUNNER_TEMP/gallery-a2-native-stage/app"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, subprocess
+          p = pathlib.Path("dist/Gallery-A2-Local-Test-0.0.0-test.1-arm64.dmg")
+          smoke = json.loads(pathlib.Path(os.environ["RUNNER_TEMP"], "gallery-a2-packaged-smoke.json").read_text())
+          out = {
+              "kind": "GALLERY_A2_LOCAL_MAC_TEST_NOT_A_RELEASE",
+              "commit": os.environ["GITHUB_SHA"],
+              "artifact": p.name,
+              "bytes": p.stat().st_size,
+              "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
+              "macos": subprocess.check_output(["sw_vers", "-productVersion"], text=True).strip(),
+              "arch": "arm64",
+              "code_signature": "ad-hoc verified on real macOS, not notarized",
+              "dmg_verified": True,
+              "packaged_renderer_smoke": smoke["message"],
+              "renderer_data": "isolated Gallery-owned empty SQLite, read-only IPC",
+              "fully_verified_milestone": False,
+          }
+          pathlib.Path("dist/gallery-a2-local-mac-provenance.json").write_text(json.dumps(out, indent=2) + "\n")
+          print(json.dumps(out, indent=2))
+          PY
+          shasum -a 256 dist/Gallery-A2-Local-Test-0.0.0-test.1-arm64.dmg
+          stat -f '%z bytes' dist/Gallery-A2-Local-Test-0.0.0-test.1-arm64.dmg
           cd "$GITHUB_WORKSPACE"
           python3 gallery/tools/build-gallery.py --check
           git diff --exit-code -- gallery/src gallery/assets gallery/Gallery-current.html gallery/Gallery-development.html gallery/checkpoints/current.json
-      - name: Upload distinct unsigned, unverified Mac test artifact
+      - name: Upload ad-hoc-signed UNNOTARIZED Mac test DMG only after all native gates pass
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: Gallery-A2-Local-Test-arm64-UNSIGNED
-          path: ${{ runner.temp }}/gallery-a2-output/
-          retention-days: 7
+          name: Gallery-A2-Local-Test-ADHOC-SIGNED-DMG
+          path: |
+            ${{ runner.temp }}/gallery-a2-native-stage/app/dist/Gallery-A2-Local-Test-0.0.0-test.1-arm64.dmg
+            ${{ runner.temp }}/gallery-a2-native-stage/app/dist/gallery-a2-local-mac-provenance.json
+            ${{ runner.temp }}/gallery-a2-packaged-smoke.json
+          retention-days: 14
           if-no-files-found: error

@@ -30,6 +30,89 @@ function showStartupError(error) {
     'No library import was attempted.');
 }
 
+// CI-only macOS packaged-GUI smoke: the app itself checks its real renderer,
+// read-only data bridge and embedded-HTML reload. This opt-in path does not run
+// for normal users and never accesses imported or existing StrawVerse records.
+async function runPackagedSmoke(dataDir) {
+  const reportPath = process.env.GALLERY_A2_PACKAGED_SMOKE_RESULT;
+  if (!reportPath) return;
+  if (!path.isAbsolute(reportPath) || !reportPath.endsWith('.json')) {
+    throw new Error('INVALID_PACKAGED_SMOKE_RESULT_PATH');
+  }
+  let finished = false;
+  function finish(ok, message, evidence = {}) {
+    if (finished) return;
+    finished = true;
+    clearTimeout(watchdog);
+    const result = {
+      ok, message, evidence,
+      app: APP_NAME,
+      packaged: app.isPackaged,
+      arch: process.arch,
+      platform: process.platform,
+      electron: process.versions.electron,
+      disposableGalleryDataOnly: true,
+    };
+    try {
+      fs.writeFileSync(reportPath, JSON.stringify(result, null, 2) + '\n');
+    } catch (e) {
+      console.error('Cannot write packaged smoke result', e);
+      app.exit(1);
+      return;
+    }
+    console.log('GALLERY_A2_PACKAGED_MAC_SMOKE ' + JSON.stringify(result));
+    app.exit(ok ? 0 : 1);
+  }
+  const watchdog = setTimeout(
+    () => finish(false, 'PACKAGED_MAC_RENDERER_TIMEOUT'), 70000
+  );
+  async function waitForReady() {
+    const end = Date.now() + 25000;
+    while (Date.now() < end) {
+      const actual = await host.win.webContents.executeJavaScript(
+        '({phase:document.body.dataset.galleryA2,' +
+        'library:window.galleryA2State?.library,' +
+        'history:window.galleryA2State?.history,' +
+        'demo:demo.some(x=>x.id.startsWith("demo:")),' +
+        'bridge:Object.keys(window.galleryStandalone||{}),' +
+        'noRendererNode:typeof process==="undefined"})'
+      );
+      if (actual.phase === 'unavailable') {
+        throw new Error('PACKAGED_MAC_DATA_BRIDGE_UNAVAILABLE');
+      }
+      if (actual.phase === 'ready') return actual;
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+    throw new Error('PACKAGED_MAC_NO_READY_RENDERER');
+  }
+  try {
+    await new Promise((resolve, reject) => {
+      host.win.webContents.once('did-finish-load', resolve);
+      host.win.webContents.once('did-fail-load', (_event, code, message) =>
+        reject(new Error('PACKAGED_MAC_DID_FAIL_LOAD_' + code + '_' + message))
+      );
+    });
+    const first = await waitForReady();
+    if (first.library !== 0 || first.history !== 0 || first.demo !== false ||
+        first.noRendererNode !== true ||
+        JSON.stringify(first.bridge) !== JSON.stringify(['readSnapshot'])) {
+      throw new Error('PACKAGED_MAC_INITIAL_CONTRACT_MISMATCH');
+    }
+    const before = fs.readFileSync(path.join(dataDir, 'gallery.sqlite'));
+    if (await host.reload() !== true) throw new Error('PACKAGED_MAC_RELOAD_FAILED');
+    const second = await waitForReady();
+    if (second.phase !== 'ready' || second.library !== 0 ||
+        second.history !== 0 || second.demo !== false ||
+        !before.equals(fs.readFileSync(path.join(dataDir, 'gallery.sqlite')))) {
+      throw new Error('PACKAGED_MAC_RELOAD_OR_DATA_MISMATCH');
+    }
+    finish(true, 'PACKAGED_A2_EMPTY_GALLERY_RELOAD_AND_IPC_PASSED',
+      { initial: first, reloaded: second, sameGalleryDatabaseBytes: true });
+  } catch (error) {
+    finish(false, String(error?.message || error));
+  }
+}
+
 app.whenReady().then(() => {
   if (process.platform !== 'darwin' || process.arch !== 'arm64') {
     throw new Error('GALLERY_A2_TEST_REQUIRES_APPLE_SILICON_MAC');
@@ -52,6 +135,13 @@ app.whenReady().then(() => {
     // reload belongs to the separate DEVELOPMENT shell, not this package.
     onReload: async () => {},
   });
+  // Attach before the host's microtask-scheduled first load completes.
+  if (process.env.GALLERY_A2_PACKAGED_SMOKE_RESULT) {
+    runPackagedSmoke(dataDir).catch(error => {
+      console.error('Packaged native smoke failed:', error);
+      app.exit(1);
+    });
+  }
   const reload = () => {
     host.reload().catch(() => {
       dialog.showErrorBox('Gallery A2 Local Test',

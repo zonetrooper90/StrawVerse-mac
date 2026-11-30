@@ -23,10 +23,24 @@ class GalleryLocalTestStage(unittest.TestCase):
             self.assertEqual(proof["bundle_id"], "dev.gallery.a2-local-test")
             self.assertFalse(proof["macos_verified"])
             self.assertFalse(proof["signed_or_notarized"])
-            self.assertEqual(
-                json.loads((app / "package.json").read_text())["main"],
-                "standalone-mac/main.cjs",
-            )
+            package = json.loads((app / "package.json").read_text())
+            self.assertEqual(package["main"], "standalone-mac/main.cjs")
+            self.assertEqual(package["build"]["appId"], "dev.gallery.a2-local-test")
+            self.assertEqual(package["build"]["productName"], "Gallery A2 Local Test")
+            self.assertEqual(package["build"]["electronVersion"], "42.5.0")
+            self.assertEqual(package["devDependencies"]["electron-builder"], "26.15.3")
+            self.assertEqual(package["build"]["mac"]["identity"], "-")
+            self.assertEqual(package["build"]["mac"]["target"], ["dmg"])
+            self.assertTrue(package["build"]["asar"])
+            self.assertFalse(package["build"]["npmRebuild"])
+            self.assertEqual(package["scripts"]["package:mac"],
+                             "electron-builder --mac dmg --arm64 --publish never")
+            self.assertEqual(set(package["build"]["files"]), {
+                "standalone-mac/main.cjs", "standalone-mac/host.cjs",
+                "standalone-mac/preload.cjs", "standalone-mac/Gallery-A2-Test.html",
+                "integration/gallery-store.cjs", "integration/snapshot.cjs",
+                "package.json",
+            })
             self.assertTrue((app / "integration/gallery-store.cjs").is_file())
             self.assertTrue((app / "integration/snapshot.cjs").is_file())
             self.assertTrue((app / "standalone-mac/host.cjs").is_file())

@@ -71,12 +71,47 @@ def stage(root: Path):
     if b"const demo=[{id:'demo:quints'" in content or b"const whSeed=[{" in content:
         raise ValueError("Fictional Gallery demo records leaked into native test")
 
+    # Use exactly the proven native Mac electron-builder/ad-hoc DMG route.
+    # Do NOT install a backend, provider, StrawVerse package, or native addon.
+    runtime_files = [
+        "standalone-mac/main.cjs",
+        "standalone-mac/host.cjs",
+        "standalone-mac/preload.cjs",
+        "standalone-mac/Gallery-A2-Test.html",
+        "integration/gallery-store.cjs",
+        "integration/snapshot.cjs",
+        "package.json",
+    ]
+    if len(set(runtime_files)) != 7:
+        raise ValueError("Duplicate packaged A2 runtime file")
     package = {
         "name": "gallery-a2-local-test",
         "version": "0.0.0-test.1",
         "private": True,
         "description": "Unreleased isolated Apple Silicon A2 Gallery test",
         "main": "standalone-mac/main.cjs",
+        "scripts": {
+            "package:mac": "electron-builder --mac dmg --arm64 --publish never",
+        },
+        "devDependencies": {
+            "electron": ELECTRON,
+            "electron-builder": "26.15.3",
+        },
+        "build": {
+            "appId": APP_ID,
+            "productName": APP_NAME,
+            "asar": True,
+            "npmRebuild": False,
+            "electronVersion": ELECTRON,
+            "files": runtime_files,
+            "mac": {
+                "target": ["dmg"],
+                "identity": "-",
+                "hardenedRuntime": True,
+                "category": "public.app-category.utilities",
+                "artifactName": "Gallery-A2-Local-Test-${version}-${arch}.${ext}",
+            },
+        },
     }
     (app / "package.json").write_text(json.dumps(package, indent=2) + "\n", encoding="utf-8")
     sha = subprocess.check_output(
