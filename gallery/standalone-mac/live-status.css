@@ -1,0 +1,11 @@
+
+/* Standalone A2 development-only disclosure. Not included in released Gallery. */
+.gallery-a2-status {
+ position:fixed; z-index:2000; right:14px; bottom:14px;
+ max-width:min(480px,calc(100vw - 28px)); padding:8px 12px;
+ border:1px solid currentColor; border-radius:9px;
+ background:var(--window, #1a2333); color:var(--text, #e1e9ed);
+ font:500 12px/1.45 system-ui,sans-serif;
+ pointer-events:none; opacity:.92;
+}
+.gallery-a2-noninteractive { cursor:default; }

@@ -1,0 +1,75 @@
+name: Gallery A2 standalone macOS developer shell
+
+on:
+  push:
+    branches:
+      - gallery/development-clean
+    paths:
+      - gallery/standalone-mac/**
+      - .github/workflows/gallery-standalone-mac.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-and-ipc:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+      - name: Preserve original deterministic Gallery release and immutable checkpoint
+        run: |
+          python3 gallery/tools/restore-checkpoint.py --verify-only
+          python3 gallery/tools/build-gallery.py --check
+      - name: Build isolated A2 UI without editing tracked HTML or source
+        run: |
+          python3 gallery/standalone-mac/build-ui.py --mode development --output "$RUNNER_TEMP/gallery-a2-live.html"
+          python3 gallery/standalone-mac/build-ui.py --mode full --output "$RUNNER_TEMP/gallery-a2-full.html"
+          python3 gallery/tools/build-gallery.py --check
+      - name: Validate A2 native host and security contract
+        run: |
+          node --check gallery/standalone-mac/main.cjs
+          node --check gallery/standalone-mac/host.cjs
+          node --check gallery/standalone-mac/preload.cjs
+          node --check gallery/standalone-mac/live-adapter.js
+          node --check gallery/standalone-mac/smoke-main.cjs
+          node --test gallery/standalone-mac/host.test.cjs
+
+  actual-mac-electron:
+    needs: source-and-ipc
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+      - name: Verify actual Apple Silicon macOS version
+        shell: bash
+        run: |
+          set -euo pipefail
+          sw_vers
+          test "$(uname -m)" = arm64
+          [[ "$(sw_vers -productVersion)" == 27.* ]]
+      - name: Install disposable Electron 42 runtime
+        run: npm install --prefix "$RUNNER_TEMP/gallery-a2-electron" --no-save --no-audit --no-fund electron@42.5.0
+      - name: Run real sandboxed Gallery A2 Electron window and interface-reload smoke
+        run: |
+          GALLERY_A2_SMOKE_RESULT="$RUNNER_TEMP/gallery-a2-smoke-result.json" "$RUNNER_TEMP/gallery-a2-electron/node_modules/.bin/electron" gallery/standalone-mac/smoke-main.cjs
+      - name: Preserve safe aggregate-only result
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: gallery-a2-standalone-mac-smoke
+          path: ${{ runner.temp }}/gallery-a2-smoke-result.json
+          if-no-files-found: warn

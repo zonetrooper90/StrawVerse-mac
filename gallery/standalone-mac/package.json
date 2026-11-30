@@ -1,0 +1,14 @@
+{
+  "name": "gallery-standalone-development",
+  "version": "0.0.0-development",
+  "private": true,
+  "description": "Unpackaged, standalone Electron macOS Gallery A2 development shell",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test host.test.cjs"
+  },
+  "devDependencies": {
+    "electron": "42.5.0"
+  }
+}

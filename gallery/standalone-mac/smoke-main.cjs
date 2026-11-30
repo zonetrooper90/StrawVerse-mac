@@ -1,0 +1,100 @@
+'use strict';
+// A2 macOS ARM64 REAL Electron smoke with disposable Gallery-owned SQLite only.
+// Verifies empty state, one seeded visible history record, hidden exclusion,
+// no demo contamination and reloading UI without native app/package rebuild.
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const { execFileSync }=require('node:child_process');
+const { DatabaseSync }=require('node:sqlite');
+const electron=require('electron');
+const {app}=electron;
+const {initializeGalleryStore}=require('../integration/gallery-store.cjs');
+const {createGalleryHost}=require('./host.cjs');
+
+const started=Date.now();
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'gallery-a2-mac-smoke-'));
+const uiFile=path.join(dir,'Gallery-A2-disposable.html');
+app.setPath('userData',dir);
+const resultFile=process.env.GALLERY_A2_SMOKE_RESULT||path.join(dir,'smoke-result.json');
+let host;
+let done=false;
+const watchdog=setTimeout(()=>finish(false,'TIMEOUT_WAITING_FOR_STANDALONE_GALLERY'),120000);
+function finish(ok,message,evidence={}){
+ if(done)return;
+ done=true;clearTimeout(watchdog);
+ const result={ok,message,evidence,platform:process.platform,arch:process.arch,
+   electron:process.versions.electron,elapsedMs:Date.now()-started,
+   disposableGalleryDatabaseOnly:true};
+ try{fs.mkdirSync(path.dirname(resultFile),{recursive:true});fs.writeFileSync(resultFile,JSON.stringify(result,null,2)+'\n');}catch{}
+ console.log('GALLERY_A2_MAC_SMOKE '+JSON.stringify(result));
+ try{host?.win.close();}catch{}
+ app.exit(ok?0:1);
+}
+process.on('uncaughtException',e=>finish(false,'UNCAUGHT '+e.message));
+process.on('unhandledRejection',e=>finish(false,'REJECTION '+String(e)));
+function buildUi(){
+ execFileSync('python3',[path.join(__dirname,'build-ui.py'),'--output',uiFile,'--mode','development'],{
+  cwd:path.join(__dirname,'..','..'),timeout:60000,encoding:'utf8',
+ });
+}
+async function inspect(){
+ return host.win.webContents.executeJavaScript(
+  '({phase:document.body.dataset.galleryA2,'+
+  'counts:window.galleryA2State,'+
+  'library:demo.map(x=>x.name),history:whRecords.map(x=>x.title),'+
+  'view:state.view,hiddenSample:document.body.textContent.includes("HIDDEN CI RECORD"),'+
+  'fictional:demo.some(x=>x.id.startsWith("demo:")),'+
+  'bridgeKeys:Object.keys(window.galleryStandalone||{}),'+
+  'sandboxed:window.process===undefined})');
+}
+async function waitReady(){
+ const until=Date.now()+25000;
+ while(Date.now()<until){
+  const v=await inspect();
+  if(v.phase==='ready'||v.phase==='unavailable')return v;
+  await new Promise(resolve=>setTimeout(resolve,200));
+ }
+ throw Error('A2_RENDERER_TIMEOUT');
+}
+async function run(){
+ assert.equal(process.platform,'darwin');
+ assert.equal(process.arch,'arm64');
+ const version=execFileSync('/usr/bin/sw_vers',['-productVersion'],{encoding:'utf8'}).trim();
+ assert.match(version,/^27\./,'actual macOS 27.x required');
+ initializeGalleryStore(dir);
+ buildUi();
+ host=createGalleryHost({electron,uiFile,dataDir:dir,onReload:async()=>buildUi()});
+ const initial=await waitReady();
+ assert.equal(initial.phase,'ready');
+ assert.deepEqual(initial.library,[]);
+ assert.deepEqual(initial.history,[]);
+ assert.equal(initial.view,'library');
+ assert.equal(initial.sandboxed,true);
+ assert.deepEqual(initial.bridgeKeys,['readSnapshot']);
+ assert.equal(initial.fictional,false);
+
+ const db=new DatabaseSync(path.join(dir,'gallery.sqlite'));
+ try{
+  db.exec("INSERT INTO gallery_media (id,title,status,updated_at) VALUES ('gallery:a2:ci','A2 independent library sample','Watching','2026-11-30')");
+  db.exec("INSERT INTO gallery_history (id,media_id,episode_number,current_seconds,duration_seconds,last_watched,hidden) VALUES (12,'gallery:a2:ci',2,45,95,'2026-11-30',0),(13,'gallery:a2:ci',3,22,95,'2026-11-30',1)");
+ }finally{db.close();}
+ const before=fs.readFileSync(path.join(dir,'gallery.sqlite'));
+ const changed=await host.reload();
+ assert.equal(changed,true);
+ const after=await waitReady();
+ assert.equal(after.phase,'ready');
+ assert.deepEqual(after.library,['A2 independent library sample']);
+ assert.deepEqual(after.history,['A2 independent library sample']);
+ assert.equal(after.hiddenSample,false);
+ assert.equal(after.fictional,false);
+ assert.equal(after.counts.library,1);
+ assert.equal(after.counts.history,1);
+ assert.deepEqual(fs.readFileSync(path.join(dir,'gallery.sqlite')),before);
+ finish(true,'A2_NATIVE_GALLERY_OWNED_EMPTY_SEEDED_RELOAD_PASSED',{
+  macosVersion:version,initialCounts:initial.counts,afterCounts:after.counts,
+  noDemoRecords:true,unchangedGalleryDatabase:true,
+ });
+}
+app.whenReady().then(run).catch(e=>finish(false,'SMOKE_FAILURE '+e.message));

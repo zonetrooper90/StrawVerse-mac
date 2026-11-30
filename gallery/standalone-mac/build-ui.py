@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Build a disposable, native-data Gallery interface from modular source.
+
+Never edit tracked gallery/src files or the generated release HTML. The original
+builder remains authoritative for style/script ordering and artwork modes.
+Every Cmd+R in the development Electron shell reruns this script.
+"""
+import argparse
+import importlib.util
+import shutil
+import tempfile
+from pathlib import Path
+
+GALLERY = Path(__file__).resolve().parents[1]
+SCRIPT = Path(__file__).resolve().parent
+BUILDER = GALLERY / "tools" / "build-gallery.py"
+
+def exact_replace(text, before, after):
+    if text.count(before) != 1:
+        raise ValueError("Gallery source anchor changed; stop rather than patch ambiguous code")
+    return text.replace(before, after, 1)
+
+def replace_file(src, rel, transformer):
+    file = src / rel
+    old = file.read_text(encoding="utf-8")
+    new = transformer(old)
+    if new == old or not new.strip():
+        raise ValueError("Gallery live-data adaptation produced no change")
+    file.write_text(new, encoding="utf-8")
+
+def prepare_source(src):
+    # The canonical design preview deliberately contains fictional records.
+    # All replacements happen only in a freshly copied temporary source tree.
+    def empty_demo(old):
+        if not old.startswith("const demo=[") or not old.rstrip().endswith("];"):
+            raise ValueError("Unexpected demo data fragment")
+        return "const demo=[];\n"
+    replace_file(src, "js/03-data-anime-catalogue.js", empty_demo)
+
+    def empty_history(old):
+        start = old.find("const whSeed=[")
+        end = old.find("\n];", start)
+        if start < 0 or end < 0 or old.count("const whSeed=[") != 1:
+            raise ValueError("Unexpected history seed fragment")
+        return old[:start] + "const whSeed=[];" + old[end + 3:]
+    replace_file(src, "js/06-data-watch-history.js", empty_history)
+    replace_file(src, "js/07a-watch-history.js",
+        lambda old: exact_replace(old, "let whRecords=whLoadRecords();",
+                                  "let whRecords=[];"))
+    replace_file(src, "js/07d-downloads-state.js",
+        lambda old: exact_replace(old, "const downloadDemo={entries:makeDemoDownloadEntries(),",
+                                  "const downloadDemo={entries:[],"))
+
+    # No simulated extension, catalogue or playback source is presented as real.
+    def empty_sources(old):
+        if "const SOURCES_PREVIEW_CATALOG=Object.freeze([" not in old:
+            raise ValueError("Unexpected provider catalogue")
+        return ("const SOURCES_PREVIEW_CATALOG=Object.freeze([]);\n"
+                "const SOURCES_PREVIEW_REPO=Object.freeze({id:'disabled',"
+                "name:'Not connected in standalone development',publisher:'',url:''});\n")
+    replace_file(src, "js/14-data-source-providers.js", empty_sources)
+    replace_file(src, "js/16-data-source-listings.js",
+        lambda old: "const SOURCE_PREVIEW_LISTINGS=Object.freeze({});\n"
+        if "const SOURCE_PREVIEW_LISTINGS=Object.freeze({" in old else old)
+    def no_discovery(old):
+        start = old.find("function getSourceCataloguePreview(){")
+        end = old.find("function discoverSourceCount(", start)
+        if start != 0 or end < 0:
+            raise ValueError("Unexpected Discover source adapter")
+        safe = """function getSourceCataloguePreview(){
+ return {installed:[],catalogSources:[],listings:new Map(),titles:[],duplicates:0,cached:false};
+}
+function sourceCatalogueEmptyMarkup(){
+ return '<section class="discover-source-empty" aria-label="Discovery unavailable">'
+ +'<div class="discover-source-empty-icon">'+icon('info',26)+'</div>'
+ +'<h2>Discovery is not connected yet</h2>'
+ +'<p>This standalone development build reads Library and Watch History from Gallery-owned storage. Streaming providers, downloads and playback are not yet available.</p></section>';
+}
+"""
+        return safe + old[end:]
+    replace_file(src, "js/17a-sources.js", no_discovery)
+
+    # Reuse the canonical script fragment order; append the developer-only
+    # renderer adapter to the LAST isolated source fragment before assembly.
+    adapter = (SCRIPT / "live-adapter.js").read_text(encoding="utf-8")
+    replace_file(src, "js/19h-bootstrap.js", lambda old: old + "\n" + adapter + "\n")
+    css = (SCRIPT / "live-status.css").read_text(encoding="utf-8")
+    replace_file(src, "styles/28-unified-headers-and-history-frame.css",
+                 lambda old: old + "\n" + css + "\n")
+
+def build(output, mode):
+    spec = importlib.util.spec_from_file_location("gallery_source_builder", BUILDER)
+    builder = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(builder)
+    with tempfile.TemporaryDirectory(prefix="gallery-a2-source-") as work:
+        source_copy = Path(work) / "src"
+        shutil.copytree(GALLERY / "src", source_copy)
+        prepare_source(source_copy)
+        builder.SOURCE_DIR = source_copy
+        builder.TEMPLATE = source_copy / "Gallery.template.html"
+        builder.MANIFEST = source_copy / "build-manifest.json"
+        result = builder.build(mode)
+        if b"window.galleryStandalone.readSnapshot" not in result or b"const demo=[];" not in result:
+            raise ValueError("Native Gallery renderer adaptation missing")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        temporary_output = output.with_name(output.name + ".pending")
+        temporary_output.write_bytes(result)
+        temporary_output.replace(output)
+        print("A2 disposable interface assembled from source", mode, len(result))
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--mode", choices=("development", "full"), default="full")
+    args = parser.parse_args()
+    output = args.output.resolve()
+    # Do not let this disposable builder overwrite either canonical deliverable.
+    if output in ((GALLERY / "Gallery-current.html").resolve(),
+                  (GALLERY / "Gallery-development.html").resolve()):
+        raise SystemExit("Refusing to overwrite the Gallery release or preview HTML")
+    build(output, args.mode)
+
+if __name__ == "__main__":
+    main()
