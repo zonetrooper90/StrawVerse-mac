@@ -206,3 +206,102 @@ test('missing upstream-compatible Anime tables fail closed without creating a sc
     assert.deepEqual(tables, ['Movies']);
   } finally { db.close(); }
 });
+
+
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { DatabaseSync: OwnedDatabaseSync } = require('node:sqlite');
+const {
+  DB_FILE, galleryDatabasePath,
+  initializeGalleryStore, readGallerySnapshot,
+} = require('./gallery-store.cjs');
+
+function freshGalleryFixture(t) {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gallery-owned-test-'));
+  t.after(() => fs.rmSync(dataDir, { recursive: true, force: true }));
+  return dataDir;
+}
+
+test('standalone Gallery initializes only its own empty schema, no demo titles', t => {
+  const dataDir = freshGalleryFixture(t);
+  const file = initializeGalleryStore(dataDir);
+  assert.equal(file, path.join(dataDir, DB_FILE));
+  assert.deepEqual(readGallerySnapshot(dataDir), {
+    contract: 'gallery.snapshot.v1', library: [], watchHistory: [],
+  });
+  assert.equal(initializeGalleryStore(dataDir), file);
+  const db = new OwnedDatabaseSync(file, { readOnly: true });
+  try {
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 1);
+    assert.deepEqual(db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(row => row.name),
+      ['gallery_history', 'gallery_media']);
+  } finally { db.close(); }
+});
+
+test('standalone Gallery v1 has durable media identity, visible history only, and bounded progress', t => {
+  const dataDir = freshGalleryFixture(t);
+  const file = initializeGalleryStore(dataDir);
+  const db = new OwnedDatabaseSync(file);
+  try {
+    db.exec(`
+      INSERT INTO gallery_media (id,title,status,provider,total_episodes,watched_episodes,updated_at)
+      VALUES ('gallery:1','Independent Title','watching','local',12,3,'2026-11-30');
+      INSERT INTO gallery_history (id,media_id,episode_number,current_seconds,duration_seconds,completed,last_watched,audio,hidden)
+      VALUES (101,'gallery:1',3,90,120,0,'2026-11-30T12:00:00Z','sub',0),
+             (102,'gallery:1',4,22,120,0,'2026-11-30T13:00:00Z','sub',1);
+    `);
+  } finally { db.close(); }
+  for (let restart = 0; restart < 2; restart++) {
+    const snapshot = readGallerySnapshot(dataDir, { limit: 40 });
+    assert.equal(snapshot.contract, CONTRACT_VERSION);
+    assert.deepEqual(snapshot.library.map(x => x.id), ['gallery:1']);
+    assert.equal(snapshot.library[0].totalEpisodes, 12);
+    assert.deepEqual(snapshot.watchHistory.map(x => x.id), [101]);
+    assert.equal(snapshot.watchHistory[0].mediaId, 'gallery:1');
+    assert.equal(snapshot.watchHistory[0].currentSeconds, 90);
+    assert.equal(initializeGalleryStore(dataDir), file);
+  }
+  assert.equal(readGallerySnapshot(dataDir, { limit: 1 }).watchHistory.length, 1);
+});
+
+test('standalone reads do not create or alter any missing, incompatible or corrupt database', t => {
+  const dataDir = freshGalleryFixture(t);
+  const file = galleryDatabasePath(dataDir);
+  assert.throws(() => readGallerySnapshot(dataDir));
+  assert.equal(fs.existsSync(file), false);
+  for (const limit of [0, -1, 101, '10', null, 2.5]) {
+    assert.throws(() => readGallerySnapshot(dataDir, { limit }), RangeError);
+  }
+  fs.writeFileSync(file, 'not a gallery database');
+  const before = fs.readFileSync(file);
+  assert.throws(() => initializeGalleryStore(dataDir));
+  assert.throws(() => readGallerySnapshot(dataDir));
+  assert.deepEqual(fs.readFileSync(file), before);
+});
+
+test('standalone denies symlinked data locations and database files', t => {
+  const dataDir = freshGalleryFixture(t);
+  const linkDir = dataDir + '-symlink';
+  t.after(() => fs.rmSync(linkDir, { force: true }));
+  fs.symlinkSync(dataDir, linkDir);
+  assert.throws(() => initializeGalleryStore(linkDir), /INVALID_GALLERY_DATA_DIRECTORY/);
+  const file = galleryDatabasePath(dataDir);
+  const other = path.join(dataDir, 'other.sqlite');
+  fs.writeFileSync(other, 'irrelevant');
+  fs.symlinkSync(other, file);
+  assert.throws(() => initializeGalleryStore(dataDir), /INVALID_GALLERY_DATABASE/);
+  assert.throws(() => readGallerySnapshot(dataDir), /INVALID_GALLERY_DATABASE/);
+});
+
+test('standalone snapshot contract rejects a foreign upstream schema instead of migrating it', t => {
+  const dataDir = freshGalleryFixture(t);
+  const file = galleryDatabasePath(dataDir);
+  const foreign = new OwnedDatabaseSync(file);
+  foreign.exec("CREATE TABLE Anime (id TEXT PRIMARY KEY, title TEXT); INSERT INTO Anime VALUES ('old:1','Foreign data');");
+  foreign.close();
+  const before = fs.readFileSync(file);
+  assert.throws(() => initializeGalleryStore(dataDir), /UNSUPPORTED_GALLERY_SCHEMA/);
+  assert.throws(() => readGallerySnapshot(dataDir), /UNSUPPORTED_GALLERY_SCHEMA/);
+  assert.deepEqual(fs.readFileSync(file), before);
+});
