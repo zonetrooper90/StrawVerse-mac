@@ -38,6 +38,8 @@ jobs:
           assert package['build']['appId']=='dev.gallery.library-diagnostic'
           assert package['build']['mac']['identity']=='-'
           assert package['build']['asar']
+          assert package['build']['mac']['target']==['dmg']
+          assert '--mac dmg --arm64' in package['scripts']['package:mac']
           print('Isolated allowlisted app package validated')
           PY
 
@@ -66,7 +68,7 @@ jobs:
           cp gallery/integration/snapshot.cjs "$STAGE/snapshot.cjs"
           cmp gallery/integration/snapshot.cjs "$STAGE/snapshot.cjs"
           npm install --prefix "$STAGE" --no-audit --no-fund
-      - name: Package separate ad-hoc-signed Apple Silicon application
+      - name: Package separate ad-hoc-signed Apple Silicon DMG (same format as StrawVerse)
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/gallery-offline-diagnostic"
@@ -74,11 +76,12 @@ jobs:
           APP="$(find dist -maxdepth 3 -type d -name 'Gallery Library Diagnostic.app' -print -quit)"
           test -n "$APP"
           codesign --verify --deep --strict --verbose=2 "$APP"
-          test -s dist/Gallery-Library-Diagnostic-0.0.1-arm64.zip
+          test -s dist/Gallery-Library-Diagnostic-0.0.1-arm64.dmg
           test -s "$APP/Contents/Resources/app.asar"
+          hdiutil verify dist/Gallery-Library-Diagnostic-0.0.1-arm64.dmg
           test ! -e "$APP/Contents/Resources/app/backend"
-          shasum -a 256 dist/Gallery-Library-Diagnostic-0.0.1-arm64.zip
-          stat -f '%z bytes' dist/Gallery-Library-Diagnostic-0.0.1-arm64.zip
+          shasum -a 256 dist/Gallery-Library-Diagnostic-0.0.1-arm64.dmg
+          stat -f '%z bytes' dist/Gallery-Library-Diagnostic-0.0.1-arm64.dmg
       - name: Launch actual packaged GUI on the macOS runner
         run: |
           set -euo pipefail
@@ -102,13 +105,13 @@ jobs:
           cd "$RUNNER_TEMP/gallery-offline-diagnostic"
           python3 - <<'PY'
           import hashlib,json,os,pathlib,subprocess
-          p=pathlib.Path('dist/Gallery-Library-Diagnostic-0.0.1-arm64.zip')
+          p=pathlib.Path('dist/Gallery-Library-Diagnostic-0.0.1-arm64.dmg')
           data=p.read_bytes()
           meta={'commit':os.environ['GITHUB_SHA'],'artifact':p.name,'bytes':len(data),
                 'sha256':hashlib.sha256(data).hexdigest(),
                 'macos':subprocess.check_output(['sw_vers','-productVersion'],text=True).strip(),
                 'arch':'arm64','signed':'ad-hoc (not notarized)',
-                'db_access':'user-selected disposable copy; source read-only; transient sqlite backup'}
+                'db_access':'one-click installed library; source read-only; transient sqlite backup'}
           pathlib.Path('dist/gallery-diagnostic-provenance.json').write_text(json.dumps(meta,indent=2)+'\n')
           print(json.dumps(meta,indent=2))
           PY
@@ -117,7 +120,7 @@ jobs:
         with:
           name: Gallery-Offline-Mac-Diagnostic
           path: |
-            ${{ runner.temp }}/gallery-offline-diagnostic/dist/Gallery-Library-Diagnostic-0.0.1-arm64.zip
+            ${{ runner.temp }}/gallery-offline-diagnostic/dist/Gallery-Library-Diagnostic-0.0.1-arm64.dmg
             ${{ runner.temp }}/gallery-offline-diagnostic/dist/gallery-diagnostic-provenance.json
           if-no-files-found: error
           retention-days: 14

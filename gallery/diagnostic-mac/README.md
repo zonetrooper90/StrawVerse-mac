@@ -54,6 +54,8 @@ checks packaging isolation and signatures, launches the packaged app,
 and publishes a 14-day temporary downloadable artifact with exact
 commit, archive SHA-256 and file-size provenance.
 
+The temporary app is delivered as a **DMG**, matching the existing StrawVerse macOS packaging workflow, rather than a nested ZIP. The workflow verifies the disk image with `hdiutil verify`, validates the app code seal, and performs a packaged launch check. This distribution change is not a promise that Chrome Safe Browsing will accept the file.
+
 The temporary app is ad-hoc signed, **not notarized**, so macOS
 Gatekeeper may require explicit Open authorization. Do not disable
 Gatekeeper globally.
