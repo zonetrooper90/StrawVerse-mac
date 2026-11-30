@@ -1,0 +1,72 @@
+name: Gallery A2 macOS 26 ARM64 advisory smoke
+
+on:
+  push:
+    branches:
+      - gallery/development-clean
+    paths:
+      - .github/workflows/gallery-a2-macos26-advisory.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos26-advisory:
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+      - name: Confirm the actual macOS 26 ARM64 runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          sw_vers
+          uname -m
+          [[ "$(sw_vers -productVersion)" == 26.* ]]
+          test "$(uname -m)" = arm64
+      - name: Check unchanged canonical Gallery build and A2 host security tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 gallery/tools/build-gallery.py --check
+          node --test gallery/standalone-mac/host.test.cjs
+      - name: Prepare disposable macOS 26-only smoke assertion
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          file = Path("gallery/standalone-mac/smoke-main.cjs")
+          source = file.read_text(encoding="utf-8")
+          original = "assert.match(version,/^27\\./,'actual macOS 27.x required');"
+          advisory = "assert.match(version,/^26\\./,'actual macOS 26.x required (advisory only)');"
+          if source.count(original) != 1:
+              raise SystemExit("Required macOS 27 assertion changed; refuse advisory smoke")
+          # Modify ONLY the OS-major assertion in the disposable CI checkout.
+          # Original repository script and mandatory xcode-27 workflow are unchanged.
+          file.write_text(source.replace(original, advisory, 1), encoding="utf-8")
+          print("macOS 26 advisory OS assertion prepared; every other smoke check retained")
+          PY
+      - name: Install disposable Electron 42 runtime
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/gallery-a2-electron" --no-save --no-audit --no-fund electron@42.5.0
+      - name: Run real A2 Electron empty, seeded, hidden-history and UI reload smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          GALLERY_A2_SMOKE_RESULT="$RUNNER_TEMP/gallery-a2-macos26-smoke.json" "$RUNNER_TEMP/gallery-a2-electron/node_modules/.bin/electron" gallery/standalone-mac/smoke-main.cjs
+      - name: Retain aggregate-only advisory test evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: gallery-a2-macos26-arm64-advisory
+          path: ${{ runner.temp }}/gallery-a2-macos26-smoke.json
+          if-no-files-found: warn
