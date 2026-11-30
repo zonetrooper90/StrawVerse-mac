@@ -1,0 +1,101 @@
+name: Gallery A2 temporary Apple Silicon test package
+
+on:
+  push:
+    branches:
+      - gallery/development-clean
+    paths:
+      - gallery/mac-local-test/**
+      - .github/workflows/gallery-a2-local-package.yml
+
+permissions:
+  contents: read
+
+jobs:
+  cross-package-unsigned-test-app:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+      - name: Verify unchanged Gallery source builds and immutable full checkpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 gallery/tools/restore-checkpoint.py --verify-only
+          python3 gallery/tools/build-gallery.py --check
+      - name: Run existing A2 host security tests and syntax check
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check gallery/mac-local-test/main.cjs
+          node --check gallery/standalone-mac/host.cjs
+          node --check gallery/standalone-mac/preload.cjs
+          node --test gallery/standalone-mac/host.test.cjs
+      - name: Validate fail-closed read-only Gallery test staging
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 gallery/mac-local-test/test_stage.py
+          python3 gallery/mac-local-test/stage-package.py --out "$RUNNER_TEMP/gallery-a2-stage"
+          python3 gallery/tools/build-gallery.py --check
+      - name: Cross-package isolated Electron 42 macOS ARM64 bundle on Linux
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/gallery-a2-packager-tools" --no-save --no-audit --no-fund @electron/packager@19.0.5
+          "$RUNNER_TEMP/gallery-a2-packager-tools/node_modules/.bin/electron-packager" \
+            "$RUNNER_TEMP/gallery-a2-stage/app" "Gallery A2 Local Test" \
+            --platform=darwin --arch=arm64 --electron-version=42.5.0 \
+            --out="$RUNNER_TEMP/gallery-a2-package" --overwrite --asar \
+            --no-prune --app-bundle-id=dev.gallery.a2-local-test \
+            --app-version=0.0.0-test.1
+      - name: Check actual ARM64 Mach-O bundle, separate ID and embedded source
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/gallery-a2-package/Gallery A2 Local Test-darwin-arm64"
+          bundle="$root/Gallery A2 Local Test.app"
+          test -d "$bundle"
+          test -f "$bundle/Contents/Resources/app.asar"
+          test -f "$bundle/Contents/Info.plist"
+          test -x "$bundle/Contents/MacOS/Gallery A2 Local Test"
+          file "$bundle/Contents/MacOS/Gallery A2 Local Test"
+          file "$bundle/Contents/MacOS/Gallery A2 Local Test" | grep -E "Mach-O.*arm64"
+          GALLERY_A2_PACKAGE_APP="$bundle" python3 - <<'PY'
+          import os, plistlib
+          from pathlib import Path
+          app = Path(os.environ["GALLERY_A2_PACKAGE_APP"])
+          with (app / "Contents/Info.plist").open("rb") as file:
+              info = plistlib.load(file)
+          assert info["CFBundleIdentifier"] == "dev.gallery.a2-local-test", info
+          print("Cross-packaged macOS ARM64 test bundle:", info["CFBundleIdentifier"])
+          PY
+      - name: Archive preserving macOS executable modes and framework symlinks
+        shell: bash
+        run: |
+          set -euo pipefail
+          export OUTPUT="$RUNNER_TEMP/gallery-a2-output"
+          mkdir -p "$OUTPUT"
+          cd "$RUNNER_TEMP/gallery-a2-package/Gallery A2 Local Test-darwin-arm64"
+          zip -qry "$OUTPUT/Gallery-A2-Local-Test-arm64.zip" "Gallery A2 Local Test.app"
+          unzip -tq "$OUTPUT/Gallery-A2-Local-Test-arm64.zip"
+          cp "$RUNNER_TEMP/gallery-a2-stage/PROVENANCE.json" "$OUTPUT/PROVENANCE.json"
+          cd "$OUTPUT"
+          sha256sum Gallery-A2-Local-Test-arm64.zip PROVENANCE.json > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          cd "$GITHUB_WORKSPACE"
+          python3 gallery/tools/build-gallery.py --check
+          git diff --exit-code -- gallery/src gallery/assets gallery/Gallery-current.html gallery/Gallery-development.html gallery/checkpoints/current.json
+      - name: Upload distinct unsigned, unverified Mac test artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Gallery-A2-Local-Test-arm64-UNSIGNED
+          path: ${{ runner.temp }}/gallery-a2-output/
+          retention-days: 7
+          if-no-files-found: error
