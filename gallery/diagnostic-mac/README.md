@@ -1,17 +1,64 @@
-# Gallery Library Diagnostic — separate temporary Mac test app
+# Gallery Library Diagnostic — one-click Mac test
 
-Development-only, non-release test. This is a separate application and does not run, install, update, replace, or connect to the released StrawVerse or Gallery app. It has a unique app identity and uses no production startup.
+**Separate temporary development utility, not a Gallery release.** The app
+automatically checks StrawVerse's known default macOS database location.
+The user does not need to locate, copy, upload, or share database files.
 
-## Use
+## How to use
 
-Quit StrawVerse completely before making a disposable offline backup of its database.db file. Select that backup, not the live database, using the diagnostic's Finder picker. An ordinary file copy made while StrawVerse is running in WAL mode may miss recent history and is unsafe to rely on. The utility does not access any database until the user clicks Choose database copy. A user must provide their own consistent disposable copy.
+1. **Quit StrawVerse completely** (Command-Q, not merely close its window).
+2. Open **Gallery Library Diagnostic.app**.
+3. Click **Check my StrawVerse library**. The app shows three local counts or
+   a generic error. No Terminal and no file picker are required.
 
-The main process opens the selected copy with readOnly:true, creates a transactionally consistent private temporary backup with SQLite backup(), reads the unchanged gallery.snapshot.v1 static SELECT queries and deletes its temporary backup. Only three local aggregate counts (up to 40 Anime titles, 40 visible Watch History entries, and entries with progress) or generic failure codes appear. No source database records are modified; a temporary output file is created and deleted. Names, titles, IDs, paths and source database contents are never uploaded, saved in reports or sent to the renderer.
+The exact default location comes from StrawVerse's current source:
+`backend/utils/constants.js:getUserDataPath()` uses
+`app.getPath('userData')` and `backend/utils/db.js` appends
+`database.db`. On macOS, the configured product name `StrawVerse` maps
+to its own directory below Electron's `app.getPath('appData')`.
+The standalone diagnostic checks only the exact `StrawVerse/database.db`
+and `strawverse/database.db` names beneath that directory. It does NOT
+scan arbitrary user folders, infer custom `STRAWVERSE_DATA_DIR`
+overrides, or follow symlinked databases or app directories. If no
+matching ordinary database file exists, it reports **Not found** and
+leaves everything untouched.
 
-Security: separate sandboxed Electron window and private session, context isolation, no Node integration in renderer, exact-frame authorized IPC, native picker, blocked navigation/popups/permissions/network, strict CSP, no provider/media requests or database maintenance. No normal StrawVerse app, Express server or backend is ever started.
+## Read-only safeguards
+
+The diagnostic opens the detected original database using SQLite
+`readOnly:true`. A transactionally consistent private temporary backup
+is written in the system temp directory with SQLite's `backup()`, and
+all Gallery v1 SELECT queries run against that backup. On completion
+the temporary backup is deleted. There are no INSERT/UPDATE/DELETE
+statements, production app startup, database migrations, or maintenance
+jobs. The source database file is not written by the diagnostic.
+The safe SQLite backup API can account for committed WAL pages. Quit
+StrawVerse before inspection to avoid concurrent application updates.
+
+It displays only aggregate counts, capped at 40 for Anime and visible
+Watch History: Anime titles, visible history entries, and entries with
+playback progress. No titles, identifiers, pathnames, files, artwork,
+network calls, telemetry or uploads leave the trusted process. Errors are
+generic and fail closed.
+
+The unique standalone Electron app has a sandboxed renderer, exact-frame
+IPC authentication, denied permissions/navigation/popups, and restrictive
+file-only resource and network policy. It never imports
+`electron/gui.js` or runs the StrawVerse backend.
 
 ## Verification and download
 
-The dedicated gallery-macos-offline-diagnostic GitHub Actions workflow runs Node 24 disposable SQLite/WAL fixture tests, verifies allowed app source files, packages a separate ad-hoc-signed Apple Silicon Electron app on a real macOS 27 runner, checks the code signature, launches the packaged executable and uploads a 14-day temporary build artifact with commit, SHA-256 and size evidence. An app with ad-hoc signing is not Apple notarized, so macOS Gatekeeper may request explicit Open authorization. Never disable Gatekeeper globally.
+The dedicated GitHub Actions macOS 27 Apple Silicon build requires
+the Node 24 disposable SQLite/WAL and exact installed-directory tests,
+checks packaging isolation and signatures, launches the packaged app,
+and publishes a 14-day temporary downloadable artifact with exact
+commit, archive SHA-256 and file-size provenance.
 
-Synthetic test results do not prove compatibility with the user's macOS 27.2.1 or actual personal library. The user can report the three counts or generic error without sharing library data. The released Gallery and protected checkpoint are unchanged.
+The temporary app is ad-hoc signed, **not notarized**, so macOS
+Gatekeeper may require explicit Open authorization. Do not disable
+Gatekeeper globally.
+
+Synthetic GitHub tests are not proof for the user's actual macOS 27.2.1
+or personal library: the final real-device test requires the user
+to click the button and review the local result. No production Gallery
+HTML, source, visual decisions, or checkpoint are changed.

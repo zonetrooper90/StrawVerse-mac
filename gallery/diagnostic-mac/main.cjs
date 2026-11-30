@@ -2,15 +2,15 @@
 
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
-const {app, BrowserWindow, ipcMain, dialog, session} = require('electron');
-const {inspectDatabaseCopy} = require('./reader.cjs');
+const {app, BrowserWindow, ipcMain, session} = require('electron');
+const {inspectInstalledLibrary} = require('./reader.cjs');
 const {readSnapshot} = require('./snapshot.cjs');
 
 app.commandLine.appendSwitch('disable-background-networking');
 app.commandLine.appendSwitch('disable-component-update');
 app.setAppUserModelId?.('dev.gallery.library-diagnostic');
 
-const IPC = 'gallery-diagnostic:choose-copy:v1';
+const IPC = 'gallery-diagnostic:check-installed:v1';
 const UI = path.join(__dirname,'index.html');
 const UI_URL = pathToFileURL(UI).href;
 let window;
@@ -50,14 +50,9 @@ function createWindow() {
         busy) return {ok:false,code:'ACCESS_DENIED'};
     busy=true;
     try {
-      const result=await dialog.showOpenDialog(win,{
-        title:'Select a disposable SQLite database copy',
-        buttonLabel:'Inspect copy only',
-        message:'Choose a disposable exported copy, not the live StrawVerse database.',
-        properties:['openFile'],filters:[{name:'SQLite database',extensions:['db','sqlite','sqlite3']}],
-      });
-      if(result.canceled || result.filePaths.length!==1) return {ok:false,code:'CANCELLED'};
-      return await inspectDatabaseCopy(result.filePaths[0],{readSnapshot});
+      // Match the normal StrawVerse Electron userData convention without
+      // importing or starting any production StrawVerse modules or services.
+      return await inspectInstalledLibrary(app.getPath('appData'),{readSnapshot});
     } catch {return {ok:false,code:'DIAGNOSTIC_FAILED'};}
     finally {busy=false;}
   });

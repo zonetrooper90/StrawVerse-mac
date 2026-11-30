@@ -13,16 +13,16 @@ button{background:#345873;border:1px solid #6b95a9;color:#fff;padding:13px 18px;
 ul{padding-left:22px}#result{display:none}footer{margin-top:24px;font-size:12px;color:#a6b6c8}
 </style><script src="./renderer.js" defer></script></head><body><main>
 <small>Gallery • Offline compatibility check</small>
-<h1>Inspect a safe library copy</h1>
-<p>Use this separate temporary app to check whether Gallery can read your StrawVerse Anime catalogue and Watch History. The results stay on this Mac.</p>
-<h2>Before choosing a file</h2>
+<h1>Check your StrawVerse library</h1>
+<p>One-click, local-only compatibility check for your installed StrawVerse Anime catalogue and Watch History. No database files to find or copy.</p>
+<h2>Before checking</h2>
 <ul>
 <li>Quit StrawVerse completely.</li>
-<li>Use a disposable, consistent SQLite backup of your library, not the active database. A plain file copy while StrawVerse is running may miss recent history.</li>
-<li>This utility reads your selected file without modifying it, makes a temporary SQLite snapshot and deletes that snapshot immediately after inspection.</li>
+<li>The diagnostic automatically checks only StrawVerse's normal macOS application-data location. If your library was moved elsewhere, it will report Not found without searching your files.</li>
+<li>It opens your original database read-only, inspects a transactionally consistent temporary SQLite snapshot, then removes that snapshot. It never saves library contents or launches StrawVerse.</li>
 </ul>
-<button id="choose" type="button">Choose database copy…</button>
-<p id="status" role="status" aria-live="polite">No database selected. No files have been inspected.</p>
+<button id="choose" type="button">Check my StrawVerse library</button>
+<p id="status" role="status" aria-live="polite">Ready. Click the button to inspect your installed library.</p>
 <section id="result" aria-label="Compatibility results">
 <h2>Local read-only results</h2>
 <div class="results">

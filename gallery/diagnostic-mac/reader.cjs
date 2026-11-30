@@ -60,4 +60,32 @@ async function inspectDatabaseCopy(sourcePath, {readSnapshot, limit = 40} = {}) 
     try {if (workspace) fs.rmSync(workspace,{recursive:true,force:true});} catch {}
   }
 }
-module.exports = {inspectDatabaseCopy};
+// StrawVerse's own desktop constants.js obtains its database path from
+// Electron app.getPath('userData'), which defaults on macOS to
+// app.getPath('appData')/<productName>. No directory scans, user content
+// enumeration or reads outside these two known app-name spellings.
+function locateStrawVerseDatabase(appDataDir) {
+  if(typeof appDataDir !== 'string' || !path.isAbsolute(appDataDir))
+    return {ok:false,code:'NOT_FOUND'};
+  for(const name of ['StrawVerse','strawverse']) {
+    const directory=path.join(appDataDir,name);
+    const filename=path.join(directory,'database.db');
+    try {
+      // Refuse redirects, directories, or guessed database locations.
+      const parent=fs.lstatSync(directory);
+      if(!parent.isDirectory() || parent.isSymbolicLink()) continue;
+      const stat=fs.lstatSync(filename);
+      if(!stat.isFile() || stat.isSymbolicLink() || stat.size < 100 ||
+         stat.size > 1024*1024*1024) continue;
+      return {ok:true,filename};
+    } catch { /* The other exact known directory may exist. */ }
+  }
+  return {ok:false,code:'NOT_FOUND'};
+}
+async function inspectInstalledLibrary(appDataDir, {readSnapshot, limit=40}={}) {
+  const found=locateStrawVerseDatabase(appDataDir);
+  if(!found.ok) return found;
+  // The selected path is never returned, logged, cached, or sent to renderer.
+  return inspectDatabaseCopy(found.filename,{readSnapshot,limit});
+}
+module.exports = {inspectDatabaseCopy,locateStrawVerseDatabase,inspectInstalledLibrary};
