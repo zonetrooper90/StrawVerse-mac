@@ -84,3 +84,10 @@ trigger an unbounded retry or another Linux unsigned fallback.
 - No user-installed app acceptance or official milestone until the user
   actually opens and confirms it; full release still needs existing
   exact-commit dual-HTML/checkpoint/independent workflow safeguards.
+
+
+## 2026-12-01 — Approved option 1 native integrated window test (pending verification)
+
+The user approved a macOS-native **integrated** Gallery A2 test window, not a transparent/frameless shell. It uses Electron `titleBarStyle:'hiddenInset'`, native traffic lights, an A2-only full-viewport document with no separate HTML desktop/background gutters, draggable header whitespace and no-drag buttons/tabs/search; macOS owns external floating-window rounding. Inner HTML is square in normal/Fill/tile/fullscreen so there cannot be **additional CSS corner gaps**. Full Screen is distinct from Fill; the true fullscreen transition removes the traffic-light logo inset, restored afterward. An OS-defined corner mask or tiling margins may still require real-device visual acceptance. No changes were made to canonical Gallery's full/lightweight releases, source/artwork/assets, or snapshot IPC.
+
+A preliminary GitHub candidate `a08f64d700e3a0dfae397b1188d1678ba7df73e2` had a **deterministic test-only false failure**: the new host unit test expected single quotes around the injected native-state string, but the code deliberately JSON-stringifies double quotes. Ubuntu jobs `142671433799` in run `46655701299` and `142671433519` in run `46655701338` failed at that exact assertion; Mac package and standalone Mac jobs were skipped. Those runs were **not** retried. The follow-up corrects only the test string expectation and records scope, then must pass the fresh native+original security/checkpoint browser gates before a new user-test DMG can be delivered. The previous working DMG remains available.
