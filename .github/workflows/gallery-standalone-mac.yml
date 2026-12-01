@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   source-and-ipc:
@@ -41,9 +42,25 @@ jobs:
           node --check gallery/standalone-mac/live-adapter.js
           node --check gallery/standalone-mac/smoke-main.cjs
           node --test gallery/standalone-mac/host.test.cjs
+          python3 gallery/standalone-mac/test_await_workflow.py
+
+  browser-regression-gate:
+    needs: source-and-ipc
+    runs-on: ubuntu-26.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require exact-commit original full/lightweight/subtitle regression success
+        env:
+          GALLERY_A2_CI_GATE_TOKEN: ${{ github.token }}
+        run: |
+          python3 gallery/standalone-mac/await-workflow.py --workflow gallery-transition-ui.yml --max-wait-seconds 2700
 
   actual-mac-electron:
-    needs: source-and-ipc
+    needs: [source-and-ipc, browser-regression-gate]
     runs-on: xcode-27
     timeout-minutes: 15
     steps:

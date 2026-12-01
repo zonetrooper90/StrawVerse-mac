@@ -40,3 +40,7 @@ animation. Keep prior Option 1 native behavior/tests, main Gallery untouched.
 This handoff documents intent, not verified correction. Check GitHub HEAD and
 actual new independent browser/integrity + real Mac Electron/package results
 before claiming success; physical Mac visual acceptance still required.
+
+## 2026-12-01 — Sequenced A2 Mac verification candidate, CI outcome must be checked
+
+After A2 UI commit `97ef1c87594dadbecdc29c5fcf9cc7f9a06be5b5`, browser `46746436564` and integrity `46746436578` passed, but native Mac Electron `46746436543` (job `142997653622`) and signed-DMG `46746436540` (job `142997727280`) were canceled waiting for xcode-27 allocation. The user approved sequential native CI: fast Ubuntu preflight remains; original independent nine-shard browser regression first on exact SHA; real Mac Electron next; real signed DMG package last. Two A2-only workflows now use a bounded, fail-closed read-only GitHub REST gate and negative unit/contract tests; original browser/integrity workflows are unchanged. Mac job allocation must not start before its exact prerequisites pass. This does not guarantee runner availability or count as native verification. Confirm new commit, run/job IDs, timestamps, strict browser and independent integrity outcomes, and native pass before delivering a revised A2 DMG. User review for Discover-first startup, reload flash and stuttering Search remains open.

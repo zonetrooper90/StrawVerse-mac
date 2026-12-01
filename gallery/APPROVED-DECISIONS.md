@@ -885,3 +885,7 @@ tab navigation, focus/accessibility, packaged security, original canonical
 HTML/source/assets/checkpoint and release gates. This is NOT a new numbered
 version, architecture change, import feature or full release. Real Mac visual
 confirmation of the fixes remains pending.
+
+## 2026-12-01 — Approved strict original-browser → native Electron → signed DMG verification order
+
+User explicitly approved the narrowly scoped A2 CI optimization: start the real Mac Electron verification only after the original complete and independently required full/lightweight/subtitle browser regression has passed on the same exact commit, and start real Mac DMG signing/packaged tests only after the real Mac Electron workflow has also passed that same exact commit. Preserve original browser/integrity workflow files, publisher, full-release gates, HTML/source/artwork/checkpoint and every native smoke/security assertion. Fast Ubuntu preflight may still run immediately. Use only a bounded, fail-closed read-only GitHub workflow-status gate: no self-dispatch, rerun, broad workflow change or extra privileges. A missing/unavailable xcode-27 runner can still cause cancellation after these gates; distinguish runner availability from a failed application test. User Mac review of the recent A2 UI defects remains outstanding.

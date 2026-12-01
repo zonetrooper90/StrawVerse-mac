@@ -179,3 +179,29 @@ for broken in (
 ):
     assert broken != expected_matrix and not set(observed_matrix) == broken
 print("PASS mandatory nine-shard full browser regression preserved with strict all-success aggregate")
+
+# A2 native macOS jobs must start only after exact-commit original browser
+# regression, then actual Electron on macOS, then ad-hoc-signed DMG packaging.
+# All original independently required browser release semantics stay untouched.
+A2_DEVELOPER = (ROOT / ".github/workflows/gallery-standalone-mac.yml").read_text()
+A2_PACKAGE = (ROOT / ".github/workflows/gallery-a2-local-package.yml").read_text()
+GATE = (ROOT / "gallery/standalone-mac/await-workflow.py").read_text()
+for wf in (A2_DEVELOPER, A2_PACKAGE):
+    assert "  actions: read" in wf and "  contents: read" in wf
+    assert "  actions: write" not in wf
+    assert "continue-on-error:" not in wf
+    assert "gallery/standalone-mac/test_await_workflow.py" in wf
+    assert "await-workflow.py --workflow gallery-transition-ui.yml" in wf
+    assert "ref: " + chr(36) + "{{ github.sha }}" in wf
+assert "  browser-regression-gate:" in A2_DEVELOPER
+assert "    needs: [source-and-ipc, browser-regression-gate]" in A2_DEVELOPER
+assert "    runs-on: xcode-27" in A2_DEVELOPER
+assert "  electron-verification-gate:" in A2_PACKAGE
+assert "await-workflow.py --workflow gallery-standalone-mac.yml" in A2_PACKAGE
+assert "    needs: [source-and-checkpoint, electron-verification-gate]" in A2_PACKAGE
+assert "    runs-on: xcode-27" in A2_PACKAGE
+assert "ALL_EXACT_RUNS_FAILED" in GATE
+assert "head_sha" in GATE and "head_branch" in GATE
+assert "workflow_dispatch" in BROWSER
+print("PASS A2 native ordering: original browser then real Mac Electron then DMG; no native runner before exact pass")
+

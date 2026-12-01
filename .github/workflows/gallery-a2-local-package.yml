@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   source-and-checkpoint:
@@ -38,12 +39,33 @@ jobs:
           node --check gallery/standalone-mac/preload.cjs
           node --test gallery/standalone-mac/host.test.cjs
           python3 gallery/mac-local-test/test_stage.py
+          python3 gallery/standalone-mac/test_await_workflow.py
           python3 gallery/mac-local-test/stage-package.py --out "$RUNNER_TEMP/gallery-a2-stage"
           python3 gallery/tools/build-gallery.py --check
           git diff --exit-code -- gallery/src gallery/assets gallery/Gallery-current.html gallery/Gallery-development.html gallery/checkpoints/current.json
 
-  native-mac-package:
+  electron-verification-gate:
     needs: source-and-checkpoint
+    runs-on: ubuntu-26.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require successful exact-commit original browser regression
+        env:
+          GALLERY_A2_CI_GATE_TOKEN: ${{ github.token }}
+        run: |
+          python3 gallery/standalone-mac/await-workflow.py --workflow gallery-transition-ui.yml --max-wait-seconds 2700
+      - name: Require real macOS Electron success before allocating a Mac packaging runner
+        env:
+          GALLERY_A2_CI_GATE_TOKEN: ${{ github.token }}
+        run: |
+          python3 gallery/standalone-mac/await-workflow.py --workflow gallery-standalone-mac.yml --max-wait-seconds 4200
+
+  native-mac-package:
+    needs: [source-and-checkpoint, electron-verification-gate]
     runs-on: xcode-27
     timeout-minutes: 40
     steps:
