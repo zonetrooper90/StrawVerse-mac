@@ -37,6 +37,14 @@ def prepare_source(src):
         return "const demo=[];\n"
     replace_file(src, "js/03-data-anime-catalogue.js", empty_demo)
 
+    # The canonical HTML is a bordered desktop preview; A2 is a native Mac
+    # window. Seed the body class in the DISPOSABLE template before CSS/layout
+    # can paint on first load OR Cmd+R, preventing a transient desktop frame.
+    # This never touches the tracked canonical Gallery.template.html.
+    replace_file(src, "Gallery.template.html",
+        lambda old: exact_replace(old, '<body data-theme="ocean">',
+                                  '<body class="gallery-a2-integrated-window" data-theme="ocean">'))
+
     def empty_history(old):
         start = old.find("const whSeed=[")
         end = old.find("\n];", start)

@@ -31,6 +31,42 @@ body.gallery-a2-integrated-window .top .toolbar {
 body.gallery-a2-integrated-window[data-gallery-native-window-mode="fullscreen"] .top .brand-row {
  padding-left:0!important;
 }
+
+/* Native A2 only: reveal the search field from the right without animating
+ * width/padding in a draggable macOS titlebar. A fixed-size clip-path reveal
+ * keeps the toolbar/search hit geometry stationary on each animation frame.
+ * The same 320ms bezier and leftward expansion are retained.
+ */
+body.gallery-a2-integrated-window .top .header-search .header-search-field {
+ width:min(420px,calc(100vw - 320px - var(--wh-toolbar-extra,48px)));
+ padding:0 4px 0 10px;
+ border-color:var(--line);
+ opacity:0;
+ visibility:hidden;
+ pointer-events:none;
+ clip-path:inset(0 0 0 100% round 11px);
+ transition:clip-path .32s cubic-bezier(.2,.72,.2,1), opacity .2s ease, visibility 0s .32s;
+ will-change:clip-path,opacity;
+ -webkit-app-region:no-drag;
+}
+body.gallery-a2-integrated-window .top .header-search.is-open .header-search-field {
+ clip-path:inset(0 0 0 0 round 11px);
+ opacity:1;
+ visibility:visible;
+ pointer-events:auto;
+ transition-delay:0s,0s,0s;
+}
+@media(max-width:720px) {
+ body.gallery-a2-integrated-window .top .header-search .header-search-field {
+  width:min(420px,calc(100vw - 140px - var(--wh-toolbar-extra,48px)));
+ }
+}
+@media(prefers-reduced-motion:reduce) {
+ body.gallery-a2-integrated-window .top .header-search .header-search-field {
+  transition:none!important;
+ }
+}
+
 /* Standalone A2 development-only disclosure. Not included in released Gallery. */
 .gallery-a2-status {
  position:fixed; z-index:2000; right:14px; bottom:14px;

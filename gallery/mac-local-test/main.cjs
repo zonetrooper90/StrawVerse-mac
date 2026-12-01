@@ -75,8 +75,8 @@ async function runPackagedSmoke(dataDir) {
         'history:window.galleryA2State?.history,' +
         'view:state.view,' +
         'selectedTab:document.querySelector(".tab.active")?.dataset.view,' +
-        'visibleHeading:tabPages.library.querySelector("h1")?.textContent,' +
-        'visibleOffset:Math.abs(tabPages.library.getBoundingClientRect().left-tabPagesViewport.getBoundingClientRect().left),' +
+        'visibleHeading:tabPages.discover.querySelector("h1")?.textContent,' +
+        'visibleOffset:Math.abs(tabPages.discover.getBoundingClientRect().left-tabPagesViewport.getBoundingClientRect().left),' +
         'libraryInert:tabPages.library.inert,discoverInert:tabPages.discover.inert,' +
         'demo:demo.some(x=>x.id.startsWith("demo:")),' +
         'bridge:Object.keys(window.galleryStandalone||{}),' +
@@ -159,13 +159,41 @@ async function runPackagedSmoke(dataDir) {
     });
     const first = await waitForReady();
     if (first.library !== 0 || first.history !== 0 || first.demo !== false ||
-        first.view !== 'library' || first.selectedTab !== 'library' ||
-        first.visibleHeading !== 'My Library' || !Number.isFinite(first.visibleOffset) || first.visibleOffset >= 2 ||
-        first.libraryInert !== false || first.discoverInert !== true ||
+        first.view !== 'discover' || first.selectedTab !== 'discover' ||
+        first.visibleHeading !== 'Discover' || !Number.isFinite(first.visibleOffset) || first.visibleOffset >= 2 ||
+        first.libraryInert !== true || first.discoverInert !== false ||
         first.noRendererNode !== true ||
         JSON.stringify(first.bridge) !== JSON.stringify(['readSnapshot'])) {
       throw new Error('PACKAGED_MAC_INITIAL_CONTRACT_MISMATCH');
     }
+    // Confirm stable search-field geometry across a real open/close in the
+    // packaged macOS titlebar. Width-layout animations can stutter while
+    // macOS recomputes draggable regions; the isolated renderer uses a
+    // fixed-width clipped reveal, retaining original timing/reduced motion.
+    const searchGeometry = async () => host.win.webContents.executeJavaScript(
+      '({expanded:document.getElementById("search").getAttribute("aria-expanded"),' +
+      'width:document.getElementById("header-search-field").getBoundingClientRect().width,' +
+      'transition:getComputedStyle(document.getElementById("header-search-field")).transitionProperty,' +
+      'drag:getComputedStyle(document.getElementById("header-search-field")).getPropertyValue("-webkit-app-region")})'
+    );
+    const closedSearch = await searchGeometry();
+    if (closedSearch.expanded !== 'false' ||
+        !closedSearch.transition.split(',').map(v => v.trim()).includes('clip-path') ||
+        closedSearch.transition.split(',').map(v => v.trim()).includes('width') ||
+        closedSearch.drag !== 'no-drag') {
+      throw new Error('PACKAGED_MAC_SEARCH_REVEAL_CONTRACT_' + JSON.stringify(closedSearch));
+    }
+    await host.win.webContents.executeJavaScript('document.getElementById("search").click()');
+    const openedSearch = await searchGeometry();
+    if (openedSearch.expanded !== 'true' ||
+        Math.abs(openedSearch.width - closedSearch.width) >= 1)
+      throw new Error('PACKAGED_MAC_SEARCH_OPEN_GEOMETRY_' + JSON.stringify({closedSearch,openedSearch}));
+    await host.win.webContents.executeJavaScript('document.getElementById("search").click()');
+    const restoredSearch = await searchGeometry();
+    if (restoredSearch.expanded !== 'false' ||
+        Math.abs(restoredSearch.width - closedSearch.width) >= 1)
+      throw new Error('PACKAGED_MAC_SEARCH_CLOSE_GEOMETRY_' + JSON.stringify({closedSearch,restoredSearch}));
+
     // Test the ACTUAL packaged native window, not only renderer state.
     // The full-bleed renderer never creates its own outer rounded cutouts;
     // floating corner clipping and Fill/tiling remain macOS-native.
@@ -209,9 +237,9 @@ async function runPackagedSmoke(dataDir) {
     const reloadedWindow = await waitNativeWindow('normal');
     if (second.phase !== 'ready' || second.library !== 0 ||
         second.history !== 0 || second.demo !== false ||
-        second.view !== 'library' || second.selectedTab !== 'library' ||
-        second.visibleHeading !== 'My Library' || !Number.isFinite(second.visibleOffset) || second.visibleOffset >= 2 ||
-        second.libraryInert !== false || second.discoverInert !== true ||
+        second.view !== 'discover' || second.selectedTab !== 'discover' ||
+        second.visibleHeading !== 'Discover' || !Number.isFinite(second.visibleOffset) || second.visibleOffset >= 2 ||
+        second.libraryInert !== true || second.discoverInert !== false ||
         !before.equals(fs.readFileSync(path.join(dataDir, 'gallery.sqlite')))) {
       throw new Error('PACKAGED_MAC_RELOAD_OR_DATA_MISMATCH');
     }
@@ -220,6 +248,7 @@ async function runPackagedSmoke(dataDir) {
         nativeIntegratedWindow: {
           normal, floating, fillOrZoom:filled, filledReported,
           floatingBounds, afterUnmaximize,
+          stableSearchFieldGeometry: true,
           fullscreen, restored, reloaded:reloadedWindow,
           nativeOuterCornersOwnedByMacOS:true
         } });

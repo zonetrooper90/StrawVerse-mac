@@ -61,15 +61,14 @@ function downloads() {
     status:item.status||'Status unavailable',lang:'Unavailable',
     tags:[],blurb:item.description||''};
  }
- // Show Library first. The existing browser-only sample UI remains separately
- // testable through its normal HTML; it never becomes a Gallery-owned record.
- state.view='library';
- updateActiveTab('library');
+ // User's real-Mac inspection clarified that Gallery should open on Discover,
+ // even while its local Library and Watch History data load in the background.
+ // The canonical HTML already bootstraps Discover. Keep visible and logical
+ // navigation aligned, including after a packaged Cmd+R reload.
+ state.view='discover';
+ updateActiveTab('discover');
  render();
- // The canonical preview bootstraps Discover before this development adapter.
- // Rendering a second tab does not move its existing slider; settle the
- // viewport on Library immediately, without changing user tab animations.
- snapTabTrack('library');
+ snapTabTrack('discover');
  status('Gallery A2 · Reading Gallery-owned Library and Watch History…','loading',0,0);
  if(!window.galleryStandalone||typeof window.galleryStandalone.readSnapshot!=='function'){
   status('Gallery A2 · Secure local data bridge unavailable. No sample data shown.','unavailable',0,0);

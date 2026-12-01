@@ -45,8 +45,8 @@ async function inspect(){
   'counts:window.galleryA2State,'+
   'library:demo.map(x=>x.name),history:whRecords.map(x=>x.title),'+
   'view:state.view,activeTab:document.querySelector(".tab.active")?.dataset.view,'+
-  'visibleHeading:tabPages.library.querySelector("h1")?.textContent,'+
-  'visibleOffset:Math.abs(tabPages.library.getBoundingClientRect().left-tabPagesViewport.getBoundingClientRect().left),' +
+  'visibleHeading:tabPages.discover.querySelector("h1")?.textContent,'+
+  'visibleOffset:Math.abs(tabPages.discover.getBoundingClientRect().left-tabPagesViewport.getBoundingClientRect().left),' +
   'libraryInert:tabPages.library.inert,discoverInert:tabPages.discover.inert,'+
   'nativeWindow:document.body.classList.contains("gallery-a2-integrated-window"),'+
   'bodyPadding:getComputedStyle(document.body).paddingTop,'+
@@ -79,12 +79,12 @@ async function run(){
  assert.equal(initial.phase,'ready');
  assert.deepEqual(initial.library,[]);
  assert.deepEqual(initial.history,[]);
- assert.equal(initial.view,'library');
- assert.equal(initial.activeTab,'library');
- assert.equal(initial.visibleHeading,'My Library');
- assert(initial.visibleOffset<2,'Library panel must actually occupy the viewport on first load');
- assert.equal(initial.libraryInert,false);
- assert.equal(initial.discoverInert,true);
+ assert.equal(initial.view,'discover');
+ assert.equal(initial.activeTab,'discover');
+ assert.equal(initial.visibleHeading,'Discover');
+ assert(initial.visibleOffset<2,'Discover panel must actually occupy the viewport on first load');
+ assert.equal(initial.libraryInert,true);
+ assert.equal(initial.discoverInert,false);
  assert.equal(initial.nativeWindow,true);
  assert.equal(initial.bodyPadding,'0px');
  assert.equal(initial.outerRadius,'0px');
@@ -94,6 +94,25 @@ async function run(){
  assert.equal(initial.sandboxed,true);
  assert.deepEqual(initial.bridgeKeys,['readSnapshot']);
  assert.equal(initial.fictional,false);
+ // Search expansion must no longer change titlebar layout width on macOS.
+ const searchProbe=()=>host.win.webContents.executeJavaScript(
+  '({expanded:document.getElementById("search").getAttribute("aria-expanded"),'+
+  'fieldWidth:document.getElementById("header-search-field").getBoundingClientRect().width,'+
+  'transition:getComputedStyle(document.getElementById("header-search-field")).transitionProperty,'+
+  'bodySeeded:document.body.classList.contains("gallery-a2-integrated-window")})');
+ const beforeSearch=await searchProbe();
+ assert.equal(beforeSearch.expanded,'false');
+ assert.equal(beforeSearch.bodySeeded,true);
+ assert.match(beforeSearch.transition,/clip-path/);
+ assert(!beforeSearch.transition.split(',').map(x=>x.trim()).includes('width'));
+ await host.win.webContents.executeJavaScript('document.getElementById("search").click()');
+ const openSearch=await searchProbe();
+ assert.equal(openSearch.expanded,'true');
+ assert(Math.abs(openSearch.fieldWidth-beforeSearch.fieldWidth)<1,'search reveal must not resize its field');
+ await host.win.webContents.executeJavaScript('document.getElementById("search").click()');
+ const closedSearch=await searchProbe();
+ assert.equal(closedSearch.expanded,'false');
+ assert(Math.abs(closedSearch.fieldWidth-beforeSearch.fieldWidth)<1);
 
  const db=new DatabaseSync(path.join(dir,'gallery.sqlite'));
  try{
@@ -105,12 +124,12 @@ async function run(){
  assert.equal(changed,true);
  const after=await waitReady();
  assert.equal(after.phase,'ready');
- assert.equal(after.view,'library');
- assert.equal(after.activeTab,'library');
- assert.equal(after.visibleHeading,'My Library');
- assert(after.visibleOffset<2,'Library panel must actually occupy the viewport after reload');
- assert.equal(after.libraryInert,false);
- assert.equal(after.discoverInert,true);
+ assert.equal(after.view,'discover');
+ assert.equal(after.activeTab,'discover');
+ assert.equal(after.visibleHeading,'Discover');
+ assert(after.visibleOffset<2,'Discover panel must actually occupy the viewport after reload');
+ assert.equal(after.libraryInert,true);
+ assert.equal(after.discoverInert,false);
  assert.equal(after.nativeWindow,true);
  assert.equal(after.bodyPadding,'0px');
  assert.equal(after.outerRadius,'0px');

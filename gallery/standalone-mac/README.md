@@ -58,3 +58,21 @@ Gallery.app or user database import has been verified.
 No release check gates are bypassed. The old full HTML checkpoint and user
 approved appearance remain authoritative; A2's source adaptation is not
 committed to gallery/src or either generated deliverable.
+
+## 2026-12-01 — Real Mac user review: Discover-first, reload frame flash and search motion
+
+The user liked the first integrated native window but reported three A2-only defects:
+Library launches instead of the expected Discover page; Cmd+R briefly exposes
+the original bordered desktop-preview layout; search expand/retract stutters
+in the native draggable header. This is a scoped, provisional A2 correction.
+
+The disposable renderer now selects Discover at startup/reload while loading
+Gallery-owned Library and visible History safely in the background. The native
+body class is seeded directly in the disposable **source template** before
+style/layout, so a reload cannot paint an interim outer browser-preview frame.
+Native-only search changes from width/padding layout transitions to a fixed-size
+right-anchored clip-path reveal (same 320ms ease and reduced-motion behavior);
+the native search field is always `no-drag`. Canonical Gallery source and
+published full/lightweight HTML remain unchanged. Actual macOS performance and
+user visual inspection still need validation; smoke tests verify fixed search
+width, selected tab/visible panel, secure data, native modes and reload.

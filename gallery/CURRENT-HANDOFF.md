@@ -25,3 +25,18 @@ Updated 2026-12-01. **Locator only, never authoritative evidence.** Every sessio
 3. Continue the *already approved* bounded scope through safe tests/recovery, not repeated permission prompts. New architecture, feature scope, numbered milestone and image changes still require user approval.
 4. Use focused fast previews and a batch full release where applicable, never bypass native macOS package tests, immutable checkpoint, full source reconstruction or independent release gates. Do not promise unattended monitoring.
 5. Update this compact locator and append the detailed evidence to the historical state and decisions **in the same docs-only commit where practical**. GitHub remains the source of truth.
+
+## 2026-12-01 real-device feedback — next A2-only correction
+
+User likes native integrated A2 appearance but reports initial Library instead
+of expected Discover, momentary framed preview during Cmd+R, and stuttering
+search expand/retract. Prior A2 Library-first startup decision is superseded
+by latest user preference only for A2. A scoped new candidate is being made:
+select Discover on A2 startup/reload while still reading private Library/history;
+preseed `gallery-a2-integrated-window` into *disposable* source HTML template
+before paint; keep fixed search field geometry with GPU-friendly right-to-left
+clip reveal (same 320ms curve and reduced-motion/no-drag), not width+padding
+animation. Keep prior Option 1 native behavior/tests, main Gallery untouched.
+This handoff documents intent, not verified correction. Check GitHub HEAD and
+actual new independent browser/integrity + real Mac Electron/package results
+before claiming success; physical Mac visual acceptance still required.

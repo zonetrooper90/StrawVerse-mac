@@ -1646,3 +1646,44 @@ User expressly said `please fix` after inspecting failed run `46656712392` / nat
 - Current canonical full/lightweight HTML, `gallery/src`, approved artwork and immutable `gallery/checkpoints/current.json` are unchanged relative to last verified full build `90794fca14c9a2eeb81da438aeca1edba083d1ff`; the A2 native shell is a separate **temporary non-notarized user-test app**, **not** a new official full build or Apple-notarized release.
 
 **Next safe action:** provide the checksum-verified direct DMG for user testing (along with exact GitHub run/commit as durable provenance); ask user to inspect normal rounded corners, Fill, Full Screen, tiling and restoration on the actual device. Native GitHub CI PASS is not a substitute for user-device visual acceptance. No extra releases, unchanged job retries, image work or separate infrastructure migration are approved. This documentation-only success record should trigger fast independent integrity CI only; verify its own commit separately.
+
+## 2026-12-01 — Real Mac A2 user review: native shell accepted visually with three defects (correction pending)
+
+The user opened the actual Option 1 ad-hoc-signed temporary A2 DMG from
+`2a7c0312911050e53405bb389edd59d96bbc9ebb` and wrote that they like the
+integrated native window (screenshot shows macOS traffic lights, rounded
+floating outline, Gallery filling the interior). They also observed:
+(1) initial **Library**, where they expected **Discover**; (2) a brief
+appearance of the original framed/desktop-style HTML during **Cmd+R**;
+(3) stuttering search-bar expand/retract. These are **reported real-device
+defects**, not automatic user acceptance of Fill/tile/fullscreen or general
+Mac release readiness.
+
+The initial Library behavior was an explicit earlier A2-first design choice;
+this latest user direction replaces that *only for A2*: Discover should be the
+initial visible/selected tab, with Gallery-owned Library/history still loaded
+read-only in the background. GitHub source diagnosis found A2 live-adapter.js
+hardcoding `state.view='library'`, then `render()` and `snapTabTrack('library')`.
+The original HTML template already bootstraps Discover. The native HTML frame
+flash likely occurs because `gallery-a2-integrated-window` was added by
+the late-running JS adapter; the original bordered preview CSS can temporarily
+paint on a fresh page load. In the **disposable template only**, seed that class
+in the initial `<body>` before first style/layout, preserving the existing
+native full-bleed CSS, theme variables and security. Search CSS animates a
+layout-dependent `width` and `padding` inside the Mac draggable titlebar;
+switch only the isolated A2 variant to a fixed-size clip-path reveal with
+the same leftward visual expansion, 320ms easing and reduced-motion behavior,
+keeping hit regions stationary. Cause/performance on physical Mac remains
+to be confirmed by new user testing, not assumed solely from CSS.
+
+**Narrow scope approved by user feedback:** isolated
+`gallery/standalone-mac/` source adapter/builder/status style, A2 macOS
+developer/packaged smoke assertions, separate temporary package staging tests,
+and documentation. Do not edit canonical Gallery source, tracked full or
+lightweight HTML, assets, checkpoint, original browser UI/tests, publisher,
+native app release, playback/import/security or protected branch. The existing
+Option 1 Fill/Full Screen/bounds/IPC assertions and ad-hoc-signed package checks
+must remain strict. Verify new exact candidate with source/checkpoint, full
+browser, real macOS Electron and packaged DMG independent workflows before
+user-device delivery. Record candidate and actual results separately, not as
+already passed.

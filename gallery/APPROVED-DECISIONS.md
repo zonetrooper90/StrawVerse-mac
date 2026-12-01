@@ -868,3 +868,20 @@ The user selected **Option 1**: Gallery itself fills a normal native Mac applica
 ## 2026-12-01 — Approved compact Gallery handoff and batched-development working method
 
 On asking to implement the previously discussed productivity changes, the user authorized a process/documentation-only improvement: a small current-work handoff, concise GitHub progress/status reports, targeted reads of large historical state, no repetitive reapproval inside already-approved narrow scope, and routine batching of related *individually approved* UI changes via the existing verified isolated lightweight preview workflow before one guarded full milestone. Each new UI/design or architectural scope still needs explicit approval, and macOS A2 requires native validation. Preserve mandatory source-of-truth startup, original independent full-release checks, dual HTML, immutable checkpoint, test coverage, security, and all prior decisions. No production feature implementation, new release or artwork change is authorized by this operational agreement. See `gallery/CURRENT-HANDOFF.md` and §25 of `gallery/CHATGPT-INSTRUCTIONS.md`.
+
+## 2026-12-01 — Real-Mac A2 review: Discover startup and two narrow visual defect corrections
+
+The user reported that the approved Option 1 integrated native window looks
+good, but opens on Library rather than the desired Discover page, briefly shows
+an outer HTML frame on Cmd+R, and stutters when expanding/retracting Search.
+The **newer explicit Discover expectation supersedes the earlier A2-only
+Library-first startup** for this temporary standalone test; Library/history
+remain read-only and available by navigation. Authorize only A2 source-derived
+startup tab synchronization, initial HTML native full-bleed CSS class before
+first paint, and a smoother same-direction/same-duration search animation with
+stable toolbar hit regions and reduced-motion parity. Preserve all approved
+themes, native corners, traffic lights, Fill/Full Screen, header appearance,
+tab navigation, focus/accessibility, packaged security, original canonical
+HTML/source/assets/checkpoint and release gates. This is NOT a new numbered
+version, architecture change, import feature or full release. Real Mac visual
+confirmation of the fixes remains pending.
