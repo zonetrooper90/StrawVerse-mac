@@ -166,6 +166,14 @@ async function runPackagedSmoke(dataDir) {
     // The full-bleed renderer never creates its own outer rounded cutouts;
     // floating corner clipping and Fill/tiling remain macOS-native.
     const normal = await waitNativeWindow('normal');
+    // GitHub macOS uses a small virtual display, on which the initial
+    // 1260x830 window can already occupy the whole work area. Establish an
+    // ACTUAL nonmaximized window before testing native zoom/Fill and restore.
+    host.win.setBounds({ x:60, y:70, width:820, height:550 });
+    const floating = await waitNativeWindow('normal');
+    const floatingBounds = host.win.getBounds();
+    if (floatingBounds.width > 850 || floatingBounds.height > 580)
+      throw new Error('PACKAGED_MAC_CANNOT_ESTABLISH_FLOATING_TEST_WINDOW');
     // macOS maximize/Fill may report as zoom on different OS policies.
     host.win.maximize();
     await new Promise(resolve => setTimeout(resolve, 600));
@@ -173,6 +181,12 @@ async function runPackagedSmoke(dataDir) {
     const filled = await waitNativeWindow(filledReported ? 'fill' : 'normal');
     host.win.unmaximize();
     await waitNativeWindow('normal');
+    const afterUnmaximize = host.win.getBounds();
+    if (Math.abs(afterUnmaximize.width-floatingBounds.width)>5 ||
+        Math.abs(afterUnmaximize.height-floatingBounds.height)>5) {
+      throw new Error('PACKAGED_MAC_FILL_RESTORE_BOUNDS_MISMATCH_' +
+        JSON.stringify({floatingBounds,afterUnmaximize}));
+    }
     // True macOS fullscreen is distinct from Fill. Check the real transition
     // and brand/header clearance, then restore without losing UI/data.
     await nativeTransition('enter-full-screen', () => host.win.setFullScreen(true));
@@ -194,7 +208,8 @@ async function runPackagedSmoke(dataDir) {
     finish(true, 'PACKAGED_A2_EMPTY_GALLERY_RELOAD_AND_IPC_PASSED',
       { initial: first, reloaded: second, sameGalleryDatabaseBytes: true,
         nativeIntegratedWindow: {
-          normal, fillOrZoom:filled, filledReported,
+          normal, floating, fillOrZoom:filled, filledReported,
+          floatingBounds, afterUnmaximize,
           fullscreen, restored, reloaded:reloadedWindow,
           nativeOuterCornersOwnedByMacOS:true
         } });
