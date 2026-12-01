@@ -9,13 +9,14 @@ Updated 2026-12-01. **Locator only, never authoritative evidence.** Every sessio
 - The isolated changed-UI fast preview was independently proved (33-second historical request); use for *explicitly approved* routine UI iterations. It is not a released HTML build or native Mac smoke. Source-only preview scripts must have exact scope, blob and output checksum contract. Batch visually accepted related changes for full release; require both HTML modes, immutable checkpoint and both exact published-commit workflows at release.
 - Parallel mandatory browser matrix (nine strict shards) previously verified in 19m42s; docs-only Markdown changes intentionally trigger integrity but not full browser CI. No duplicate advisory regression or redundant publisher.
 
-## Current task: integrated native macOS window (Option 1)
+## Current task: integrated native macOS window (Option 1) — GitHub verified, user Mac review pending
 
-- User-approved separate A2 isolated standalone Electron native window, integrated real macOS traffic lights, native rounded normal window, no outer HTML gutter/corner cutouts in Fill/Full Screen/tiles, preserve all themes/behavior; requires native and user Mac testing.
-- Code candidate `2825ea5374a6d7aa004c0998db93c533af5c2d68`; follow-up documentation-only HEAD at snapshot `ab4b97ebd112dd2d03c246ec19d64a737c5dff13` (always verify current HEAD).
-- Existing CI at 2026-12-01 check: integrity `46656712235` SUCCESS; original browser `46656712265` SUCCESS; native signed-DMG `46656712392` FAILED, job `142675350454`, real packaged GUI smoke: `PACKAGED_MAC_WINDOW_MODE_TIMEOUT_normal`, mode still `fill` after maximize/unmaximize even from 820x550 floating baseline on macOS hosted 1024x677 display. Do not retry this deterministic failure. Investigate actual native zoom/unzoom semantics and design strictly equivalent/testable correction within approved Option 1; keep Mac acceptance pending.
-- Last signed and user-opened A2 test package predates Option 1: candidate `39f1533c37d7570fe6faca0506fac3a196bd1c7c`; it is not evidence that Option 1 has passed. Do not deliver a failed Option 1 DMG or mark it a milestone.
-- No other app/design work should be begun merely because this handoff exists.
+- **Code commit** `2a7c0312911050e53405bb389edd59d96bbc9ebb`; active branch may have newer *docs-only* commits; always verify live HEAD.
+- User-approved separate A2 isolated standalone Electron native window, real macOS traffic lights, rounded floating native frame and no HTML gutters/corner cutouts in Fill/Full Screen/tiles; macOS owns outer clipping. Do not equate macOS runner tests with user visual approval.
+- **All exact code-commit checks PASS attempt 1 (2026-12-01):** independent checkpoint integrity `46663032745`, nine-shard strict original full/lightweight/subtitle browser gate `46663032269`, standalone Electron security/real macOS ARM64 `46663032529`, and packaged native macOS 27 ARM64 ad-hoc-signed DMG `46663032282` (job `142697889318`). No old failed jobs were restarted.
+- The packaged GUI smoke independently proved 820x550 initial floating window, real 1024x677 native Fill, restore exactly to original (x=60,y=70,width=820,height=550), separate true 1024x768 Full Screen, restored normal state and reloaded interface. All inspected renderer surfaces are full-bleed, zero extra HTML radius, original traffic-light header offset; read-only isolated data unchanged.
+- **Downloadable temporary Mac test artifact:** GitHub artifact `15496816036` (run `46663032282`), ad-hoc-signed and not Apple-notarized. Inner DMG `Gallery-A2-Local-Test-0.0.0-test.1-arm64.dmg` = 121,514,335 bytes, SHA-256 `a4aeff3b7cdf910878d608a107ff1b8f53004a4395001de9bfeb5f17eff115b0`; archive created 2026-12-01 14:17 UTC; expiry 2026-12-15 14:17 UTC. The assistant recovered the exact DMG and verified its SHA; sandbox download in the conversation is optional and not a durable GitHub URL.
+- **Next:** user should open this *temporary* App on their own Mac and visually check floating, Fill, True Full Screen, tile and restore; release remains provisional. Last verified canonical HTML/checkpoint remains `2026-11-29-player-volume-controls-accepted` and is unaffected by A2.
 
 ## Compact working protocol
 
@@ -24,8 +25,3 @@ Updated 2026-12-01. **Locator only, never authoritative evidence.** Every sessio
 3. Continue the *already approved* bounded scope through safe tests/recovery, not repeated permission prompts. New architecture, feature scope, numbered milestone and image changes still require user approval.
 4. Use focused fast previews and a batch full release where applicable, never bypass native macOS package tests, immutable checkpoint, full source reconstruction or independent release gates. Do not promise unattended monitoring.
 5. Update this compact locator and append the detailed evidence to the historical state and decisions **in the same docs-only commit where practical**. GitHub remains the source of truth.
-
-## 2026-12-01 correction in progress — native test first-zoom frame
-
-The original Option 1 native package run `46656712392` has definitively FAILED; job `142675350454` remained in `fill` after `unmaximize()` even when its 1260x830-born native window was resized down to 820x550. Source-level/browser and checkpoint checks passed. User authorized fixing this. A distinct new candidate makes **CI-only packaged testing** construct the BrowserWindow at 820x550 from the outset; normal A2 window construction remains 1260x830. The real Mac test still requires actual native Fill and restore, fullscreen, no HTML gutters, original exact floating bounds, IPC isolation and data no-write; no manual setBounds restore, no skipped test. Confirm the new exact commit SHA and new CI results on GitHub (this handoff intentionally contains no speculative success). Last accepted signed A2 package predates Option 1. Do not rerun failed jobs or deliver Option 1 until all new gates pass.
-
