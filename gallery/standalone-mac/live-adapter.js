@@ -63,6 +63,10 @@ function downloads() {
  state.view='library';
  updateActiveTab('library');
  render();
+ // The canonical preview bootstraps Discover before this development adapter.
+ // Rendering a second tab does not move its existing slider; settle the
+ // viewport on Library immediately, without changing user tab animations.
+ snapTabTrack('library');
  status('Gallery A2 · Reading Gallery-owned Library and Watch History…','loading',0,0);
  if(!window.galleryStandalone||typeof window.galleryStandalone.readSnapshot!=='function'){
   status('Gallery A2 · Secure local data bridge unavailable. No sample data shown.','unavailable',0,0);

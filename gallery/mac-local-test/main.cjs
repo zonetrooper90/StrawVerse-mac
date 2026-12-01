@@ -73,6 +73,11 @@ async function runPackagedSmoke(dataDir) {
         '({phase:document.body.dataset.galleryA2,' +
         'library:window.galleryA2State?.library,' +
         'history:window.galleryA2State?.history,' +
+        'view:state.view,' +
+        'selectedTab:document.querySelector(".tab.active")?.dataset.view,' +
+        'visibleHeading:tabPages.library.querySelector("h1")?.textContent,' +
+        'visibleOffset:Math.abs(tabPages.library.getBoundingClientRect().left-tabPagesViewport.getBoundingClientRect().left),' +
+        'libraryInert:tabPages.library.inert,discoverInert:tabPages.discover.inert,' +
         'demo:demo.some(x=>x.id.startsWith("demo:")),' +
         'bridge:Object.keys(window.galleryStandalone||{}),' +
         'noRendererNode:typeof process==="undefined"})'
@@ -94,6 +99,9 @@ async function runPackagedSmoke(dataDir) {
     });
     const first = await waitForReady();
     if (first.library !== 0 || first.history !== 0 || first.demo !== false ||
+        first.view !== 'library' || first.selectedTab !== 'library' ||
+        first.visibleHeading !== 'My Library' || !Number.isFinite(first.visibleOffset) || first.visibleOffset >= 2 ||
+        first.libraryInert !== false || first.discoverInert !== true ||
         first.noRendererNode !== true ||
         JSON.stringify(first.bridge) !== JSON.stringify(['readSnapshot'])) {
       throw new Error('PACKAGED_MAC_INITIAL_CONTRACT_MISMATCH');
@@ -103,6 +111,9 @@ async function runPackagedSmoke(dataDir) {
     const second = await waitForReady();
     if (second.phase !== 'ready' || second.library !== 0 ||
         second.history !== 0 || second.demo !== false ||
+        second.view !== 'library' || second.selectedTab !== 'library' ||
+        second.visibleHeading !== 'My Library' || !Number.isFinite(second.visibleOffset) || second.visibleOffset >= 2 ||
+        second.libraryInert !== false || second.discoverInert !== true ||
         !before.equals(fs.readFileSync(path.join(dataDir, 'gallery.sqlite')))) {
       throw new Error('PACKAGED_MAC_RELOAD_OR_DATA_MISMATCH');
     }

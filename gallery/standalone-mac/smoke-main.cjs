@@ -44,7 +44,11 @@ async function inspect(){
   '({phase:document.body.dataset.galleryA2,'+
   'counts:window.galleryA2State,'+
   'library:demo.map(x=>x.name),history:whRecords.map(x=>x.title),'+
-  'view:state.view,hiddenSample:document.body.textContent.includes("HIDDEN CI RECORD"),'+
+  'view:state.view,activeTab:document.querySelector(".tab.active")?.dataset.view,'+
+  'visibleHeading:tabPages.library.querySelector("h1")?.textContent,'+
+  'visibleOffset:Math.abs(tabPages.library.getBoundingClientRect().left-tabPagesViewport.getBoundingClientRect().left),' +
+  'libraryInert:tabPages.library.inert,discoverInert:tabPages.discover.inert,'+
+  'hiddenSample:document.body.textContent.includes("HIDDEN CI RECORD"),'+
   'fictional:demo.some(x=>x.id.startsWith("demo:")),'+
   'bridgeKeys:Object.keys(window.galleryStandalone||{}),'+
   'sandboxed:window.process===undefined})');
@@ -71,6 +75,11 @@ async function run(){
  assert.deepEqual(initial.library,[]);
  assert.deepEqual(initial.history,[]);
  assert.equal(initial.view,'library');
+ assert.equal(initial.activeTab,'library');
+ assert.equal(initial.visibleHeading,'My Library');
+ assert(initial.visibleOffset<2,'Library panel must actually occupy the viewport on first load');
+ assert.equal(initial.libraryInert,false);
+ assert.equal(initial.discoverInert,true);
  assert.equal(initial.sandboxed,true);
  assert.deepEqual(initial.bridgeKeys,['readSnapshot']);
  assert.equal(initial.fictional,false);
@@ -85,6 +94,12 @@ async function run(){
  assert.equal(changed,true);
  const after=await waitReady();
  assert.equal(after.phase,'ready');
+ assert.equal(after.view,'library');
+ assert.equal(after.activeTab,'library');
+ assert.equal(after.visibleHeading,'My Library');
+ assert(after.visibleOffset<2,'Library panel must actually occupy the viewport after reload');
+ assert.equal(after.libraryInert,false);
+ assert.equal(after.discoverInert,true);
  assert.deepEqual(after.library,['A2 independent library sample']);
  assert.deepEqual(after.history,['A2 independent library sample']);
  assert.equal(after.hiddenSample,false);
