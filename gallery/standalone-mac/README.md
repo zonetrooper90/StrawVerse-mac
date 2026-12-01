@@ -127,3 +127,23 @@ ID-specificity and equal width/padding contract before any native allocation.
 A new exact commit requires all independent browser, checkpoint, Mac
 Electron and DMG checks; real-device visual confirmation remains pending.
 
+### 2026-12-02 — Approved fingerprint-verified Mac-only browser-proof gate
+
+The original browser regression still runs with all nine unchanged full and
+lightweight suites plus subtitle/asset parity on any canonical Gallery,
+publisher, checkpoint, builder or browser-test change, and on explicit
+workflow_dispatch for exact published releases. On a *provisional A2-only
+push*, the standalone Mac workflow and the signed-DMG workflow may omit
+redundantly repeating those unchanged browser tests, **only** when
+`gallery/standalone-mac/browser-proof.py` proves that every protected Git
+blob/mode/path/type matches a previous successfully completed original
+browser regression (nine independent success jobs and strict aggregate).
+Previously failed or running exact browser tests cannot be bypassed.
+Truncated/unavailable Git trees, changed protected inputs, missing prior
+proof, wrong ancestry, stale HEAD or GitHub errors fail closed. No write
+token, no workflow dispatch, no retries. The physical A2 macOS Electron
+GUI and packaged signed DMG tests remain mandatory and sequential on the
+current exact SHA. A2-native renderer changes now trigger both native
+workflows; the package no longer requires an unrelated native test file
+change to be selected by GitHub paths. The original independent published
+HTML and checkpoint safeguards remain authoritative and unchanged.

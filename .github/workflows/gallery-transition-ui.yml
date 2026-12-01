@@ -13,6 +13,11 @@ on:
       # Mixed documentation + application changes still match gallery/** and run full CI.
       - '!gallery/*.md'
       - '!gallery/**/*.md'
+      # Isolated temporary Mac app and packaged smoke only: byte-identical
+      # browser inputs are verified against a prior complete Git run proof.
+      # Mixed Mac + canonical Gallery/release changes still run all 9 suites.
+      - '!gallery/standalone-mac/**'
+      - '!gallery/mac-local-test/**'
       - '.github/workflows/gallery-transition-ui.yml'
       - '.github/actions/gallery-browser/action.yml'
   workflow_dispatch:

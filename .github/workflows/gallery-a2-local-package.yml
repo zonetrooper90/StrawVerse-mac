@@ -5,8 +5,15 @@ on:
     branches:
       - gallery/development-clean
     paths:
-      - gallery/mac-local-test/**
-      - .github/workflows/gallery-a2-local-package.yml
+      - 'gallery/mac-local-test/**'
+      # A2 native renderer changes also require a newly tested signed DMG.
+      - 'gallery/standalone-mac/**'
+      # Documentation alone is not a native application candidate.
+      - '!gallery/standalone-mac/*.md'
+      - '!gallery/standalone-mac/**/*.md'
+      - '!gallery/mac-local-test/*.md'
+      - '!gallery/mac-local-test/**/*.md'
+      - '.github/workflows/gallery-a2-local-package.yml'
 
 permissions:
   contents: read
@@ -40,6 +47,7 @@ jobs:
           node --test gallery/standalone-mac/host.test.cjs
           python3 gallery/mac-local-test/test_stage.py
           python3 gallery/standalone-mac/test_await_workflow.py
+          python3 gallery/standalone-mac/test_browser_proof.py
           python3 gallery/mac-local-test/stage-package.py --out "$RUNNER_TEMP/gallery-a2-stage"
           python3 gallery/tools/build-gallery.py --check
           git diff --exit-code -- gallery/src gallery/assets gallery/Gallery-current.html gallery/Gallery-development.html gallery/checkpoints/current.json
@@ -53,11 +61,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Require successful exact-commit original browser regression
+      - name: Require original browser regression with strict protected Git fingerprint
         env:
           GALLERY_A2_CI_GATE_TOKEN: ${{ github.token }}
         run: |
-          python3 gallery/standalone-mac/await-workflow.py --workflow gallery-transition-ui.yml --max-wait-seconds 2700
+          python3 gallery/standalone-mac/browser-proof.py --max-wait-seconds 2700
       - name: Require real macOS Electron success before allocating a Mac packaging runner
         env:
           GALLERY_A2_CI_GATE_TOKEN: ${{ github.token }}

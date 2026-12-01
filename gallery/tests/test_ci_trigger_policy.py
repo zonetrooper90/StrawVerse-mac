@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Fail-closed synthetic GitHub push-path regression for Gallery.
 
-Only documentation-only pushes may bypass the expensive original browser
-regression. This test runs in the independent required integrity workflow.
+Markdown-only and fingerprint-verified isolated A2 Mac-only pushes can omit
+retesting unchanged Gallery browser inputs. Shared source and releases still
+require the complete original suite. Integrity CI checks this trigger policy.
 It does NOT modify or mock actual CI, release checks, or an HTML deliverable.
 """
 from pathlib import Path
@@ -66,6 +67,7 @@ bp, ip = push_paths(BROWSER), push_paths(INTEGRITY)
 assert "  workflow_dispatch:" in BROWSER and "  workflow_dispatch:" in INTEGRITY
 assert "gallery/**" in bp and "gallery/**" in ip
 assert "!gallery/*.md" in bp and "!gallery/**/*.md" in bp
+assert "!gallery/standalone-mac/**" in bp and "!gallery/mac-local-test/**" in bp
 assert "!gallery/changes/previews/**" in bp and "!gallery/changes/previews/**" in ip
 assert ".github/workflows/gallery-transition-ui.yml" in bp
 assert ".github/workflows/gallery-checkpoint-integrity.yml" in ip
@@ -85,6 +87,25 @@ for doc in docs:
 assert not triggers(bp, list(docs))
 assert triggers(ip, list(docs))
 
+# Mac-only development must NOT allocate the expensive unchanged browser
+# matrix. It still runs independent checkpoint-integrity and both real native
+# verification workflows, with a cryptographic browser-input match on Git.
+a2_native = (
+    "gallery/standalone-mac/live-status.css",
+    "gallery/standalone-mac/build-ui.py",
+    "gallery/standalone-mac/smoke-main.cjs",
+    "gallery/standalone-mac/browser-proof.py",
+    "gallery/standalone-mac/test_browser_proof.py",
+    "gallery/mac-local-test/main.cjs",
+    "gallery/mac-local-test/test_stage.py",
+)
+for path in a2_native:
+    assert not triggers(bp, [path]), ("Mac-only change launched full browser", path)
+    assert triggers(ip, [path]), ("Mac-only change skipped integrity", path)
+    assert not triggers(bp, [docs[0], path])
+assert not triggers(bp, list(a2_native))
+assert triggers(ip, list(a2_native))
+
 application = (
     "gallery/src/styles/26-player-icons-and-timelines.css",
     "gallery/src/js/11g-player-playback.js",
@@ -102,6 +123,8 @@ for path in application:
     assert triggers(ip, [path]), ("App/release change missed integrity", path)
     assert triggers(bp, [docs[0], path]), ("Mixed doc/app skipped browser", path)
     assert triggers(ip, [docs[0], path]), ("Mixed doc/app skipped integrity", path)
+    assert triggers(bp, [a2_native[0], path]), ("Mixed Mac/app skipped browser", path)
+    assert triggers(ip, [a2_native[0], path]), ("Mixed Mac/app skipped integrity", path)
 
 # Preview-only iterations retain the established, separately approved fast route.
 preview = "gallery/changes/previews/2026-11-29-fast-preview-diagnostic-01.py"
@@ -191,9 +214,29 @@ for wf in (A2_DEVELOPER, A2_PACKAGE):
     assert "  actions: write" not in wf
     assert "continue-on-error:" not in wf
     assert "gallery/standalone-mac/test_await_workflow.py" in wf
-    assert "await-workflow.py --workflow gallery-transition-ui.yml" in wf
+    assert "gallery/standalone-mac/test_browser_proof.py" in wf
+    assert "browser-proof.py --max-wait-seconds 2700" in wf
+    assert "await-workflow.py --workflow gallery-transition-ui.yml" not in wf
     assert "ref: " + chr(36) + "{{ github.sha }}" in wf
 assert "  browser-regression-gate:" in A2_DEVELOPER
+assert "  workflow_dispatch:" in BROWSER
+assert "  workflow_dispatch:" in INTEGRITY
+assert "gallery/standalone-mac/**" in A2_PACKAGE
+assert "gallery/mac-local-test/**" in A2_PACKAGE
+assert "gallery/standalone-mac/**" in A2_DEVELOPER
+assert "gallery/mac-local-test/**" in A2_DEVELOPER
+ad, ap = push_paths(A2_DEVELOPER), push_paths(A2_PACKAGE)
+for path in a2_native:
+    assert triggers(ad, [path]), ("Mac-only code must run native Electron", path)
+    assert triggers(ap, [path]), ("Mac-only code must run signed-DMG verification", path)
+for path in ("gallery/standalone-mac/README.md",
+             "gallery/mac-local-test/README.md",
+             "gallery/standalone-mac/docs/notes.md"):
+    assert not triggers(ad, [path]), ("Mac Markdown launched Electron", path)
+    assert not triggers(ap, [path]), ("Mac Markdown launched packaging", path)
+assert triggers(ad, [".github/workflows/gallery-standalone-mac.yml"])
+assert triggers(ap, [".github/workflows/gallery-a2-local-package.yml"])
+assert ".github/workflows/gallery-transition-ui.yml" in BROWSER
 assert "    needs: [source-and-ipc, browser-regression-gate]" in A2_DEVELOPER
 assert "    runs-on: xcode-27" in A2_DEVELOPER
 assert "  electron-verification-gate:" in A2_PACKAGE
@@ -205,3 +248,23 @@ assert "head_sha" in GATE and "head_branch" in GATE
 assert "workflow_dispatch" in BROWSER
 print("PASS A2 native ordering: original browser then real Mac Electron then DMG; no native runner before exact pass")
 
+
+# Prevent fingerprint proof from broadening to canonical or release content.
+A2_PROOF = (ROOT / "gallery/standalone-mac/browser-proof.py").read_text()
+A2_PROOF_TEST = (ROOT / "gallery/standalone-mac/test_browser_proof.py").read_text()
+for required in (
+    "REQUIRED_BROWSER_SHARDS_MISSING", "INCOMPLETE_GIT_TREE",
+    "REQUIRED_BROWSER_INPUT_MISSING", "BROWSER_SHARD_NOT_SUCCESSFUL",
+    "FAILED_EXACT_BROWSER_REGRESSION", "protected_git_fingerprint_sha256",
+    "INCOMPLETE_BROWSER_JOB_SET", "BRANCH_HEAD_CHANGED_OR_STALE_CANDIDATE",
+):
+    assert required in (A2_PROOF + A2_PROOF_TEST), ("Missing fail-closed browser proof", required)
+for key in ("gallery/Gallery-current.html", "gallery/Gallery-development.html",
+            "gallery/checkpoints/current.json",
+            ".github/workflows/gallery-transition-ui.yml",
+            ".github/actions/gallery-browser/action.yml"):
+    assert key in A2_PROOF
+assert "workflow_dispatch" in BROWSER and "gh workflow run gallery-transition-ui.yml" in PUBLISHER
+assert "python3 gallery/standalone-mac/browser-proof.py" in A2_DEVELOPER
+assert "python3 gallery/standalone-mac/browser-proof.py" in A2_PACKAGE
+print("PASS A2-only reuse of fingerprint-matched full browser results; exact published-build and full browser suites remain mandatory")

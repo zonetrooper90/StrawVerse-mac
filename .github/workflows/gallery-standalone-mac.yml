@@ -5,8 +5,14 @@ on:
     branches:
       - gallery/development-clean
     paths:
-      - gallery/standalone-mac/**
-      - .github/workflows/gallery-standalone-mac.yml
+      - 'gallery/standalone-mac/**'
+      - 'gallery/mac-local-test/**'
+      # No real Mac runs for Markdown-only documentation changes.
+      - '!gallery/standalone-mac/*.md'
+      - '!gallery/standalone-mac/**/*.md'
+      - '!gallery/mac-local-test/*.md'
+      - '!gallery/mac-local-test/**/*.md'
+      - '.github/workflows/gallery-standalone-mac.yml'
   workflow_dispatch:
 
 permissions:
@@ -43,6 +49,7 @@ jobs:
           node --check gallery/standalone-mac/smoke-main.cjs
           node --test gallery/standalone-mac/host.test.cjs
           python3 gallery/standalone-mac/test_await_workflow.py
+          python3 gallery/standalone-mac/test_browser_proof.py
 
   browser-regression-gate:
     needs: source-and-ipc
@@ -53,11 +60,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Require exact-commit original full/lightweight/subtitle regression success
+      - name: Require exact or protected-fingerprint-verified original browser regression
         env:
           GALLERY_A2_CI_GATE_TOKEN: ${{ github.token }}
         run: |
-          python3 gallery/standalone-mac/await-workflow.py --workflow gallery-transition-ui.yml --max-wait-seconds 2700
+          python3 gallery/standalone-mac/browser-proof.py --max-wait-seconds 2700
 
   actual-mac-electron:
     needs: [source-and-ipc, browser-regression-gate]
