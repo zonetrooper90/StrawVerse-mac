@@ -174,12 +174,20 @@ async function runPackagedSmoke(dataDir) {
       '({expanded:document.getElementById("search").getAttribute("aria-expanded"),' +
       'width:document.getElementById("header-search-field").getBoundingClientRect().width,' +
       'transition:getComputedStyle(document.getElementById("header-search-field")).transitionProperty,' +
+      'clipPath:getComputedStyle(document.getElementById("header-search-field")).clipPath,' +
+      'reducedMotion:window.matchMedia("(prefers-reduced-motion: reduce)").matches,' +
       'drag:getComputedStyle(document.getElementById("header-search-field")).getPropertyValue("-webkit-app-region")})'
     );
     const closedSearch = await searchGeometry();
+    // Require normal search animation OR proper reduced-motion suppression.
+    // Always retain geometry, no animated width and native no-drag.
+    const transitionParts = closedSearch.transition.split(',').map(v => v.trim());
+    const correctMotion = closedSearch.reducedMotion
+      ? closedSearch.transition === 'none'
+      : transitionParts.includes('clip-path');
     if (closedSearch.expanded !== 'false' ||
-        !closedSearch.transition.split(',').map(v => v.trim()).includes('clip-path') ||
-        closedSearch.transition.split(',').map(v => v.trim()).includes('width') ||
+        !correctMotion || transitionParts.includes('width') ||
+        !/^inset\(/.test(closedSearch.clipPath) ||
         closedSearch.drag !== 'no-drag') {
       throw new Error('PACKAGED_MAC_SEARCH_REVEAL_CONTRACT_' + JSON.stringify(closedSearch));
     }

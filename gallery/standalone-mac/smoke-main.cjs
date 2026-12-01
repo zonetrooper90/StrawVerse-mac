@@ -99,12 +99,22 @@ async function run(){
   '({expanded:document.getElementById("search").getAttribute("aria-expanded"),'+
   'fieldWidth:document.getElementById("header-search-field").getBoundingClientRect().width,'+
   'transition:getComputedStyle(document.getElementById("header-search-field")).transitionProperty,'+
+  'clipPath:getComputedStyle(document.getElementById("header-search-field")).clipPath,'+
+  'reducedMotion:window.matchMedia("(prefers-reduced-motion: reduce)").matches,'+
   'bodySeeded:document.body.classList.contains("gallery-a2-integrated-window")})');
  const beforeSearch=await searchProbe();
  assert.equal(beforeSearch.expanded,'false');
  assert.equal(beforeSearch.bodySeeded,true);
- assert.match(beforeSearch.transition,/clip-path/);
- assert(!beforeSearch.transition.split(',').map(x=>x.trim()).includes('width'));
+ // Native macOS CI may report Reduce Motion. Respect the approved CSS:
+ // clip-path animation in normal motion; transition:none with Reduce Motion.
+ const searchTransitions=beforeSearch.transition.split(',').map(x=>x.trim());
+ assert(!searchTransitions.includes('width'),'search must not animate its width');
+ if(beforeSearch.reducedMotion){
+  assert.equal(beforeSearch.transition,'none','reduced motion must disable search animation');
+ }else{
+  assert(searchTransitions.includes('clip-path'),'normal motion must animate clip-path');
+ }
+ assert.match(beforeSearch.clipPath,/^inset\(/,'search reveal must retain clip-path geometry');
  await host.win.webContents.executeJavaScript('document.getElementById("search").click()');
  const openSearch=await searchProbe();
  assert.equal(openSearch.expanded,'true');

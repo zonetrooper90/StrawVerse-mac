@@ -76,3 +76,18 @@ the native search field is always `no-drag`. Canonical Gallery source and
 published full/lightweight HTML remain unchanged. Actual macOS performance and
 user visual inspection still need validation; smoke tests verify fixed search
 width, selected tab/visible panel, secure data, native modes and reload.
+
+### 2026-12-01 — Native macOS Reduce Motion smoke correction
+
+The first sequential CI run proved browser gating before actual Electron runner
+allocation (browser `46751681646` PASS; actual Mac job `143029541827` ran).
+The Mac smoke then failed at an overly strict assertion expecting computed
+search transition `clip-path`, though native A2 CSS explicitly sets
+`transition:none` when macOS Reduce Motion is enabled. The DMG gate correctly
+blocked packaging. This test-only correction differentiates normal/reduced
+motion using the renderer's actual `matchMedia`: normal motion requires
+`clip-path`; reduced motion requires `none`. Both require clipping, stable
+search width, no animated width transition, state, original safe database and
+reload tests. There are no native CSS or canonical HTML changes, no skipped
+test and no unconditional runner rerun.
+
