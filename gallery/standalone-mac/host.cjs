@@ -8,12 +8,12 @@ const { boundedLimit } = require('../integration/snapshot.cjs');
 const IPC_CHANNEL = 'gallery:standalone:snapshot:v1';
 const PRIVATE_PARTITION = 'gallery-standalone-a2-temporary';
 
-function createGalleryHost({ electron, uiFile, dataDir, onReload }) {
+function createGalleryHost({ electron, uiFile, dataDir, onReload, nativeSmokeWindow = false }) {
   if (!electron || typeof electron.BrowserWindow !== 'function' ||
     !electron.ipcMain || typeof electron.ipcMain.handle !== 'function' ||
     !electron.session || typeof electron.session.fromPartition !== 'function' ||
     !path.isAbsolute(uiFile) || !path.isAbsolute(dataDir) ||
-    typeof onReload !== 'function') {
+    typeof onReload !== 'function' || typeof nativeSmokeWindow !== 'boolean') {
     throw new TypeError('Gallery A2 requires an explicit, trusted host');
   }
   const { BrowserWindow, ipcMain, session } = electron;
@@ -30,12 +30,18 @@ function createGalleryHost({ electron, uiFile, dataDir, onReload }) {
     callback({ cancel: details.url !== trustedUrl });
   });
 
+  // A test-only initial floating frame is essential on small hosted Mac displays:
+  // macOS records native zoom's restore frame when the window is created.
+  // Changing bounds AFTER creating an oversized native window is not equivalent.
+  const initialFrame = nativeSmokeWindow
+    ? { x: 60, y: 70, width: 820, height: 550 }
+    : { width: 1260, height: 830 };
   const win = new BrowserWindow({
     title: 'Gallery — Standalone development A2',
     // Native macOS window (not frame:false or a transparent custom window).
     // Gallery fills its content area; macOS owns the outer clipping/corners.
     titleBarStyle: 'hiddenInset',
-    width: 1260, height: 830, minWidth: 760, minHeight: 540,
+    ...initialFrame, minWidth: 760, minHeight: 540,
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

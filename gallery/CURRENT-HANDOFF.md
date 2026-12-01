@@ -24,3 +24,8 @@ Updated 2026-12-01. **Locator only, never authoritative evidence.** Every sessio
 3. Continue the *already approved* bounded scope through safe tests/recovery, not repeated permission prompts. New architecture, feature scope, numbered milestone and image changes still require user approval.
 4. Use focused fast previews and a batch full release where applicable, never bypass native macOS package tests, immutable checkpoint, full source reconstruction or independent release gates. Do not promise unattended monitoring.
 5. Update this compact locator and append the detailed evidence to the historical state and decisions **in the same docs-only commit where practical**. GitHub remains the source of truth.
+
+## 2026-12-01 correction in progress — native test first-zoom frame
+
+The original Option 1 native package run `46656712392` has definitively FAILED; job `142675350454` remained in `fill` after `unmaximize()` even when its 1260x830-born native window was resized down to 820x550. Source-level/browser and checkpoint checks passed. User authorized fixing this. A distinct new candidate makes **CI-only packaged testing** construct the BrowserWindow at 820x550 from the outset; normal A2 window construction remains 1260x830. The real Mac test still requires actual native Fill and restore, fullscreen, no HTML gutters, original exact floating bounds, IPC isolation and data no-write; no manual setBounds restore, no skipped test. Confirm the new exact commit SHA and new CI results on GitHub (this handoff intentionally contains no speculative success). Last accepted signed A2 package predates Option 1. Do not rerun failed jobs or deliver Option 1 until all new gates pass.
+

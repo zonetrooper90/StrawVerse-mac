@@ -128,7 +128,11 @@ async function runPackagedSmoke(dataDir) {
       await new Promise(resolve => setTimeout(resolve, 200));
     }
     throw new Error('PACKAGED_MAC_WINDOW_MODE_TIMEOUT_' + mode +
-      '_' + JSON.stringify(last));
+      '_' + JSON.stringify({renderer:last,native:{
+        maximized:host.win.isMaximized(),
+        fullScreen:host.win.isFullScreen(),
+        bounds:host.win.getBounds()
+      }}));
   }
   async function nativeTransition(event, action) {
     const win = host.win;
@@ -166,21 +170,27 @@ async function runPackagedSmoke(dataDir) {
     // The full-bleed renderer never creates its own outer rounded cutouts;
     // floating corner clipping and Fill/tiling remain macOS-native.
     const normal = await waitNativeWindow('normal');
-    // GitHub macOS uses a small virtual display, on which the initial
-    // 1260x830 window can already occupy the whole work area. Establish an
-    // ACTUAL nonmaximized window before testing native zoom/Fill and restore.
-    host.win.setBounds({ x:60, y:70, width:820, height:550 });
-    const floating = await waitNativeWindow('normal');
+    // The test window MUST have been constructed at 820x550, not resized
+    // after creation from the 1260x830 production default. macOS remembers
+    // the native floating restore frame when a window is first zoomed.
+    const floating = normal;
     const floatingBounds = host.win.getBounds();
-    if (floatingBounds.width > 850 || floatingBounds.height > 580)
-      throw new Error('PACKAGED_MAC_CANNOT_ESTABLISH_FLOATING_TEST_WINDOW');
-    // macOS maximize/Fill may report as zoom on different OS policies.
+    if (host.win.isMaximized() ||
+        Math.abs(floatingBounds.width - 820) > 5 ||
+        Math.abs(floatingBounds.height - 550) > 5) {
+      throw new Error('PACKAGED_MAC_NO_INITIAL_FLOATING_WINDOW_' +
+        JSON.stringify({ floatingBounds, maximized: host.win.isMaximized() }));
+    }
+    // Require a REAL native Fill/zoom and its return to the exact floating
+    // frame. Do not mask failures with a manual setBounds() during restore.
     host.win.maximize();
-    await new Promise(resolve => setTimeout(resolve, 600));
+    const filled = await waitNativeWindow('fill');
     const filledReported = host.win.isMaximized();
-    const filled = await waitNativeWindow(filledReported ? 'fill' : 'normal');
+    if (!filledReported) throw new Error('PACKAGED_MAC_FILL_NOT_MAXIMIZED');
     host.win.unmaximize();
     await waitNativeWindow('normal');
+    if (host.win.isMaximized())
+      throw new Error('PACKAGED_MAC_UNMAXIMIZE_DID_NOT_CLEAR_ZOOM');
     const afterUnmaximize = host.win.getBounds();
     if (Math.abs(afterUnmaximize.width-floatingBounds.width)>5 ||
         Math.abs(afterUnmaximize.height-floatingBounds.height)>5) {
@@ -236,6 +246,9 @@ app.whenReady().then(() => {
   host = createGalleryHost({
     electron: require('electron'),
     dataDir, uiFile: UI_FILE,
+    // Only the CI packaged-GUI smoke starts at 820x550. A normal user launch
+    // keeps the approved 1260x830 native window and all ordinary behavior.
+    nativeSmokeWindow: Boolean(process.env.GALLERY_A2_PACKAGED_SMOKE_RESULT),
     // A packaged app reloads its embedded interface in place. Editable source
     // reload belongs to the separate DEVELOPMENT shell, not this package.
     onReload: async () => {},

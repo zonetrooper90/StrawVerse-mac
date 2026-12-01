@@ -9,7 +9,7 @@ const { DatabaseSync }=require('node:sqlite');
 const { initializeGalleryStore }=require('../integration/gallery-store.cjs');
 const { createGalleryHost, IPC_CHANNEL }=require('./host.cjs');
 
-function setup(t){
+function setup(t,{nativeSmokeWindow=false}={}){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'gallery-a2-host-test-'));
  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
  const file=initializeGalleryStore(dir);
@@ -58,13 +58,15 @@ function setup(t){
  const uiFile=path.join(dir,'gallery-a2.html');
  fs.writeFileSync(uiFile,'disposable fixture');
  let reloadCount=0;
- const host=createGalleryHost({electron,uiFile,dataDir:dir,onReload:async()=>reloadCount++});
+ const host=createGalleryHost({electron,uiFile,dataDir:dir,onReload:async()=>reloadCount++,nativeSmokeWindow});
  options.reloadCount=()=>reloadCount;
  options.requestHook=()=>requestHook;
  return {handlers,host,options,dir,uiFile};
 }
 test('A2 opens sandboxed window with exact-frame read-only snapshot',async t=>{
  const {handlers,host,options}=setup(t);
+ assert.equal(options.window.width,1260);
+ assert.equal(options.window.height,830);
  assert.equal(options.window.webPreferences.sandbox,true);
  assert.equal(options.window.webPreferences.nodeIntegration,false);
  assert.equal(options.window.webPreferences.contextIsolation,true);
@@ -114,6 +116,19 @@ test('native macOS window mode follows fullscreen/Fill state without new IPC',as
  assert.deepEqual([...handlers.keys()],[IPC_CHANNEL]);
  host.win.emit('closed');
  assert.equal(handlers.has(IPC_CHANNEL),false);
+});
+test('packaged-only smoke uses a native floating initial frame before first macOS zoom',async t=>{
+ const {host,options,handlers}=setup(t,{nativeSmokeWindow:true});
+ assert.equal(options.window.titleBarStyle,'hiddenInset');
+ assert.equal(options.window.x,60);
+ assert.equal(options.window.y,70);
+ assert.equal(options.window.width,820);
+ assert.equal(options.window.height,550);
+ assert.equal(options.window.minWidth,760);
+ assert.equal(options.window.minHeight,540);
+ assert.equal(options.window.webPreferences.sandbox,true);
+ assert.deepEqual([...handlers.keys()],[IPC_CHANNEL]);
+ host.win.emit('closed');
 });
 test('A2 reload replaces only derived interface and keeps database state',async t=>{
  const {host,options,dir}=setup(t);
