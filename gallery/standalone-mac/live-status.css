@@ -32,37 +32,40 @@ body.gallery-a2-integrated-window[data-gallery-native-window-mode="fullscreen"] 
  padding-left:0!important;
 }
 
-/* Native A2 only: reveal the search field from the right without animating
- * width/padding in a draggable macOS titlebar. A fixed-size clip-path reveal
- * keeps the toolbar/search hit geometry stationary on each animation frame.
- * The same 320ms bezier and leftward expansion are retained.
+/* A2 native only: the canonical G1 themed header uses an ID selector:
+ * body[data-theme] #header-search(.is-open) .header-search-field.
+ * The former class-only override LOST to that rule: the field changed width
+ * from zero to the capsule size, causing reflow/stuttering on Mac.
+ *
+ * Override with the SAME-or-greater specificity, later in disposable CSS.
+ * The field's box, padding and right position must NEVER change on toggling.
+ * G1's capsule/traffic-light layout, 360ms timing, leftward reveal and
+ * reduced-motion policy remain visually intact; only the internal field
+ * reveal animates via a clipped, constant-size layer.
  */
-body.gallery-a2-integrated-window .top .header-search .header-search-field {
- width:min(420px,calc(100vw - 320px - var(--wh-toolbar-extra,48px)));
- padding:0 4px 0 10px;
- border-color:var(--line);
+body.gallery-a2-integrated-window[data-theme] #header-search .header-search-field {
+ width:max(0px,calc(var(--g1-capsule-width) - 40px));
+ max-width:none;
+ padding:0 4px 0 12px;
  opacity:0;
  visibility:hidden;
  pointer-events:none;
- clip-path:inset(0 0 0 100% round 11px);
- transition:clip-path .32s cubic-bezier(.2,.72,.2,1), opacity .2s ease, visibility 0s .32s;
+ clip-path:inset(0 0 0 100%);
+ transition:clip-path .36s cubic-bezier(.22,.72,.2,1), opacity .2s ease, visibility 0s .36s;
  will-change:clip-path,opacity;
  -webkit-app-region:no-drag;
 }
-body.gallery-a2-integrated-window .top .header-search.is-open .header-search-field {
- clip-path:inset(0 0 0 0 round 11px);
+body.gallery-a2-integrated-window[data-theme] #header-search.is-open .header-search-field {
+ width:max(0px,calc(var(--g1-capsule-width) - 40px));
+ padding:0 4px 0 12px;
+ clip-path:inset(0 0 0 0);
  opacity:1;
  visibility:visible;
  pointer-events:auto;
- transition-delay:0s,0s,0s;
-}
-@media(max-width:720px) {
- body.gallery-a2-integrated-window .top .header-search .header-search-field {
-  width:min(420px,calc(100vw - 140px - var(--wh-toolbar-extra,48px)));
- }
+ transition-delay:0s,.12s,0s;
 }
 @media(prefers-reduced-motion:reduce) {
- body.gallery-a2-integrated-window .top .header-search .header-search-field {
+ body.gallery-a2-integrated-window[data-theme] #header-search .header-search-field {
   transition:none!important;
  }
 }

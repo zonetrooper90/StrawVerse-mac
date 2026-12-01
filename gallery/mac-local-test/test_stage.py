@@ -2,6 +2,7 @@
 """Build-only checks of the isolated Mac test bundle source (not a Mac launch)."""
 import importlib.util
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -54,8 +55,22 @@ class GalleryLocalTestStage(unittest.TestCase):
             self.assertEqual(proof["renderer_html_sha256"], module.sha256(html))
             self.assertIn(b"const demo=[];", html.read_bytes())
             self.assertIn(b'body class="gallery-a2-integrated-window" data-theme="ocean"', html.read_bytes())
-            self.assertIn(b"clip-path:inset(0 0 0 100% round 11px)", html.read_bytes())
-            self.assertIn(b"transition:clip-path .32s", html.read_bytes())
+            self.assertIn(b"clip-path:inset(0 0 0 100%)", html.read_bytes())
+            self.assertIn(b"transition:clip-path .36s", html.read_bytes())
+            # The canonical G1 theme has a stronger ID selector than the
+            # old A2 class-only search override. Prove BOTH state rules now
+            # defeat it, preserving constant box and padding dimensions.
+            css = (HERE.parent / "standalone-mac/live-status.css").read_text()
+            for selector in (
+                r"body\.gallery-a2-integrated-window\[data-theme\] #header-search \.header-search-field",
+                r"body\.gallery-a2-integrated-window\[data-theme\] #header-search\.is-open \.header-search-field",
+            ):
+                match = re.search(selector + r"\s*\{([^}]*)\}", css)
+                self.assertIsNotNone(match, f"Missing high-specificity native search rule: {selector}")
+                block = match.group(1)
+                self.assertIn("width:max(0px,calc(var(--g1-capsule-width) - 40px))", block)
+                self.assertIn("padding:0 4px 0 12px", block)
+                self.assertNotIn("transition:width", block)
             self.assertIn(b"state.view='discover';", html.read_bytes())
             self.assertIn(b"-webkit-app-region:drag", html.read_bytes())
             self.assertIn(b"border-radius:0!important", html.read_bytes())

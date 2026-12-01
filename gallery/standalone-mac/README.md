@@ -91,3 +91,39 @@ search width, no animated width transition, state, original safe database and
 reload tests. There are no native CSS or canonical HTML changes, no skipped
 test and no unconditional runner rerun.
 
+### 2026-12-02 — Native search capsule specificity and non-layout reveal
+
+Real macOS Electron job `143056227473` in original run `46759472429`
+on candidate `64b7ce888555eb82e1ba231ed19614798db67ed3` failed with
+`SMOKE_FAILURE search reveal must not resize its field`. Independent browser
+`46759472454` and integrity `46759473852` passed. The DMG gate in run
+`46759472381` correctly blocked packaging; no earlier job was rerun.
+
+**Source diagnosis:** Canonical, late-loaded G1 themed search styles
+`body[data-theme] #header-search .header-search-field` and its open-state
+variant use an ID selector and animate `width:0` to capsule width. The prior
+isolated A2 selector `body.gallery-a2-integrated-window .top .header-search
+.header-search-field` used only classes, so it lost the CSS cascade even
+though the A2 stylesheet was appended after G1. The native search therefore
+still animated width, matching the native test failure and user-reported
+stutter. This was an A2-only override issue; the canonical source is intact.
+
+The corrected disposable A2 native CSS now uses
+`body.gallery-a2-integrated-window[data-theme] #header-search
+.header-search-field` for the *closed* state and a higher-specificity
+`#header-search.is-open` counterpart. Both states require identical
+nonzero `width:max(0px,calc(var(--g1-capsule-width) - 40px))` and padding.
+The same native/G1 capsule background, colors, button placement, right
+anchoring and 360ms easing remain; only the inner search field becomes a
+right-to-left clip-path reveal, with `transition:none` in Reduce Motion.
+Neither the canonical G1 styles nor generated HTML are edited.
+
+Existing actual Mac Electron and packaged-GUI tests still require stable
+field widths on open/close, reduced-motion correctness, native header
+security, Discover-first navigation, reload, Fill/Full Screen and unmodified
+read-only data. Failure messages now include closed/open computed width,
+padding and transition values. The package staging test also checks the
+ID-specificity and equal width/padding contract before any native allocation.
+A new exact commit requires all independent browser, checkpoint, Mac
+Electron and DMG checks; real-device visual confirmation remains pending.
+

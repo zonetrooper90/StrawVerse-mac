@@ -98,6 +98,9 @@ async function run(){
  const searchProbe=()=>host.win.webContents.executeJavaScript(
   '({expanded:document.getElementById("search").getAttribute("aria-expanded"),'+
   'fieldWidth:document.getElementById("header-search-field").getBoundingClientRect().width,'+
+  'cssWidth:getComputedStyle(document.getElementById("header-search-field")).width,'+
+  'padding:getComputedStyle(document.getElementById("header-search-field")).padding,'+
+  'capsule:getComputedStyle(document.getElementById("header-search")).getPropertyValue("--g1-capsule-width"),'+
   'transition:getComputedStyle(document.getElementById("header-search-field")).transitionProperty,'+
   'clipPath:getComputedStyle(document.getElementById("header-search-field")).clipPath,'+
   'reducedMotion:window.matchMedia("(prefers-reduced-motion: reduce)").matches,'+
@@ -105,6 +108,7 @@ async function run(){
  const beforeSearch=await searchProbe();
  assert.equal(beforeSearch.expanded,'false');
  assert.equal(beforeSearch.bodySeeded,true);
+ assert(beforeSearch.fieldWidth>100,'native search field must have a real closed-state width: '+JSON.stringify(beforeSearch));
  // Native macOS CI may report Reduce Motion. Respect the approved CSS:
  // clip-path animation in normal motion; transition:none with Reduce Motion.
  const searchTransitions=beforeSearch.transition.split(',').map(x=>x.trim());
@@ -118,11 +122,15 @@ async function run(){
  await host.win.webContents.executeJavaScript('document.getElementById("search").click()');
  const openSearch=await searchProbe();
  assert.equal(openSearch.expanded,'true');
- assert(Math.abs(openSearch.fieldWidth-beforeSearch.fieldWidth)<1,'search reveal must not resize its field');
+ assert(Math.abs(openSearch.fieldWidth-beforeSearch.fieldWidth)<1,
+  'search reveal must not resize its field: '+JSON.stringify({beforeSearch,openSearch}));
+ assert.equal(openSearch.padding,beforeSearch.padding,'search padding must remain unchanged');
  await host.win.webContents.executeJavaScript('document.getElementById("search").click()');
  const closedSearch=await searchProbe();
  assert.equal(closedSearch.expanded,'false');
- assert(Math.abs(closedSearch.fieldWidth-beforeSearch.fieldWidth)<1);
+ assert(Math.abs(closedSearch.fieldWidth-beforeSearch.fieldWidth)<1,
+  'search close must retain field width: '+JSON.stringify({beforeSearch,closedSearch}));
+ assert.equal(closedSearch.padding,beforeSearch.padding,'search close must retain field padding');
 
  const db=new DatabaseSync(path.join(dir,'gallery.sqlite'));
  try{

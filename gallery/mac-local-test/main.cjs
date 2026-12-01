@@ -173,6 +173,8 @@ async function runPackagedSmoke(dataDir) {
     const searchGeometry = async () => host.win.webContents.executeJavaScript(
       '({expanded:document.getElementById("search").getAttribute("aria-expanded"),' +
       'width:document.getElementById("header-search-field").getBoundingClientRect().width,' +
+      'cssWidth:getComputedStyle(document.getElementById("header-search-field")).width,' +
+      'padding:getComputedStyle(document.getElementById("header-search-field")).padding,' +
       'transition:getComputedStyle(document.getElementById("header-search-field")).transitionProperty,' +
       'clipPath:getComputedStyle(document.getElementById("header-search-field")).clipPath,' +
       'reducedMotion:window.matchMedia("(prefers-reduced-motion: reduce)").matches,' +
@@ -188,18 +190,21 @@ async function runPackagedSmoke(dataDir) {
     if (closedSearch.expanded !== 'false' ||
         !correctMotion || transitionParts.includes('width') ||
         !/^inset\(/.test(closedSearch.clipPath) ||
+        closedSearch.width <= 100 ||
         closedSearch.drag !== 'no-drag') {
       throw new Error('PACKAGED_MAC_SEARCH_REVEAL_CONTRACT_' + JSON.stringify(closedSearch));
     }
     await host.win.webContents.executeJavaScript('document.getElementById("search").click()');
     const openedSearch = await searchGeometry();
     if (openedSearch.expanded !== 'true' ||
-        Math.abs(openedSearch.width - closedSearch.width) >= 1)
+        Math.abs(openedSearch.width - closedSearch.width) >= 1 ||
+        openedSearch.padding !== closedSearch.padding)
       throw new Error('PACKAGED_MAC_SEARCH_OPEN_GEOMETRY_' + JSON.stringify({closedSearch,openedSearch}));
     await host.win.webContents.executeJavaScript('document.getElementById("search").click()');
     const restoredSearch = await searchGeometry();
     if (restoredSearch.expanded !== 'false' ||
-        Math.abs(restoredSearch.width - closedSearch.width) >= 1)
+        Math.abs(restoredSearch.width - closedSearch.width) >= 1 ||
+        restoredSearch.padding !== closedSearch.padding)
       throw new Error('PACKAGED_MAC_SEARCH_CLOSE_GEOMETRY_' + JSON.stringify({closedSearch,restoredSearch}));
 
     // Test the ACTUAL packaged native window, not only renderer state.
