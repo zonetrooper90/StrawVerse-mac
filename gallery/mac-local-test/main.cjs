@@ -90,6 +90,62 @@ async function runPackagedSmoke(dataDir) {
     }
     throw new Error('PACKAGED_MAC_NO_READY_RENDERER');
   }
+  async function inspectNativeWindow() {
+    return host.win.webContents.executeJavaScript(
+      '({integrated:document.body.classList.contains("gallery-a2-integrated-window"),' +
+      'mode:document.body.dataset.galleryNativeWindowMode,' +
+      'bodyPadding:getComputedStyle(document.body).paddingTop,' +
+      'radius:getComputedStyle(document.querySelector(".app")).borderTopLeftRadius,' +
+      'headerDrag:getComputedStyle(document.querySelector(".top")).getPropertyValue("-webkit-app-region"),' +
+      'searchDrag:getComputedStyle(document.getElementById("search")).getPropertyValue("-webkit-app-region"),' +
+      'brandPad:getComputedStyle(document.querySelector(".top .brand-row")).paddingLeft,' +
+      'bounds:(()=>{const r=document.querySelector(".app").getBoundingClientRect();return [r.x,r.y,r.width,r.height]})(),' +
+      'viewport:[innerWidth,innerHeight]})'
+    );
+  }
+  function assertNativeWindow(actual, expectedMode) {
+    if (!actual.integrated || actual.mode !== expectedMode ||
+        actual.bodyPadding !== '0px' || actual.radius !== '0px' ||
+        actual.headerDrag !== 'drag' || actual.searchDrag !== 'no-drag' ||
+        actual.bounds.some(n=>!Number.isFinite(n)) ||
+        Math.abs(actual.bounds[0]) >= 1 || Math.abs(actual.bounds[1]) >= 1 ||
+        Math.abs(actual.bounds[2]-actual.viewport[0]) >= 2 ||
+        Math.abs(actual.bounds[3]-actual.viewport[1]) >= 2 ||
+        actual.brandPad !== (expectedMode === 'fullscreen' ? '0px' : '72px')) {
+      throw new Error('PACKAGED_MAC_NATIVE_INTEGRATED_WINDOW_MISMATCH_' +
+        expectedMode + '_' + JSON.stringify(actual));
+    }
+  }
+  async function waitNativeWindow(mode) {
+    const until = Date.now() + 12000;
+    let last;
+    while (Date.now() < until) {
+      last = await inspectNativeWindow();
+      if (last.mode === mode) {
+        assertNativeWindow(last, mode);
+        return last;
+      }
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+    throw new Error('PACKAGED_MAC_WINDOW_MODE_TIMEOUT_' + mode +
+      '_' + JSON.stringify(last));
+  }
+  async function nativeTransition(event, action) {
+    const win = host.win;
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        win.removeListener(event, complete);
+        reject(new Error('PACKAGED_MAC_NATIVE_EVENT_TIMEOUT_' + event));
+      }, 12000);
+      const complete = () => { clearTimeout(timer); resolve(); };
+      win.once(event, complete);
+      try { action(); } catch (error) {
+        clearTimeout(timer);
+        win.removeListener(event, complete);
+        reject(error);
+      }
+    });
+  }
   try {
     await new Promise((resolve, reject) => {
       host.win.webContents.once('did-finish-load', resolve);
@@ -106,9 +162,27 @@ async function runPackagedSmoke(dataDir) {
         JSON.stringify(first.bridge) !== JSON.stringify(['readSnapshot'])) {
       throw new Error('PACKAGED_MAC_INITIAL_CONTRACT_MISMATCH');
     }
+    // Test the ACTUAL packaged native window, not only renderer state.
+    // The full-bleed renderer never creates its own outer rounded cutouts;
+    // floating corner clipping and Fill/tiling remain macOS-native.
+    const normal = await waitNativeWindow('normal');
+    // macOS maximize/Fill may report as zoom on different OS policies.
+    host.win.maximize();
+    await new Promise(resolve => setTimeout(resolve, 600));
+    const filledReported = host.win.isMaximized();
+    const filled = await waitNativeWindow(filledReported ? 'fill' : 'normal');
+    host.win.unmaximize();
+    await waitNativeWindow('normal');
+    // True macOS fullscreen is distinct from Fill. Check the real transition
+    // and brand/header clearance, then restore without losing UI/data.
+    await nativeTransition('enter-full-screen', () => host.win.setFullScreen(true));
+    const fullscreen = await waitNativeWindow('fullscreen');
+    await nativeTransition('leave-full-screen', () => host.win.setFullScreen(false));
+    const restored = await waitNativeWindow('normal');
     const before = fs.readFileSync(path.join(dataDir, 'gallery.sqlite'));
     if (await host.reload() !== true) throw new Error('PACKAGED_MAC_RELOAD_FAILED');
     const second = await waitForReady();
+    const reloadedWindow = await waitNativeWindow('normal');
     if (second.phase !== 'ready' || second.library !== 0 ||
         second.history !== 0 || second.demo !== false ||
         second.view !== 'library' || second.selectedTab !== 'library' ||
@@ -118,7 +192,12 @@ async function runPackagedSmoke(dataDir) {
       throw new Error('PACKAGED_MAC_RELOAD_OR_DATA_MISMATCH');
     }
     finish(true, 'PACKAGED_A2_EMPTY_GALLERY_RELOAD_AND_IPC_PASSED',
-      { initial: first, reloaded: second, sameGalleryDatabaseBytes: true });
+      { initial: first, reloaded: second, sameGalleryDatabaseBytes: true,
+        nativeIntegratedWindow: {
+          normal, fillOrZoom:filled, filledReported,
+          fullscreen, restored, reloaded:reloadedWindow,
+          nativeOuterCornersOwnedByMacOS:true
+        } });
   } catch (error) {
     finish(false, String(error?.message || error));
   }

@@ -1,4 +1,36 @@
 
+/* Standalone A2 native integrated Mac window. Not in released Gallery.
+ * Keep the outer web layer square/opaque at ALL sizes: the real macOS window
+ * supplies rounded corners when floating, and its own Fill/tile/fullscreen
+ * shape. Rounded CSS on a smaller inner app would expose unwanted gutters.
+ */
+body.gallery-a2-integrated-window {
+ padding:0!important; margin:0!important;
+ overflow:hidden;
+ background:var(--bg,var(--window,#132932))!important;
+}
+body.gallery-a2-integrated-window .app {
+ margin:0!important; width:100%!important; max-width:none!important;
+ height:100dvh!important; min-height:0!important;
+ border:0!important; border-radius:0!important; box-shadow:none!important;
+}
+body.gallery-a2-integrated-window .top {
+ -webkit-app-region:drag;
+ padding-top:12px!important;
+}
+/* Native traffic lights remain available; don't let the logo cover them. */
+body.gallery-a2-integrated-window .top .brand-row {
+ padding-left:72px!important;
+}
+body.gallery-a2-integrated-window .top button,
+body.gallery-a2-integrated-window .top input,
+body.gallery-a2-integrated-window .top .tabs,
+body.gallery-a2-integrated-window .top .toolbar {
+ -webkit-app-region:no-drag;
+}
+body.gallery-a2-integrated-window[data-gallery-native-window-mode="fullscreen"] .top .brand-row {
+ padding-left:0!important;
+}
 /* Standalone A2 development-only disclosure. Not included in released Gallery. */
 .gallery-a2-status {
  position:fixed; z-index:2000; right:14px; bottom:14px;

@@ -48,6 +48,11 @@ async function inspect(){
   'visibleHeading:tabPages.library.querySelector("h1")?.textContent,'+
   'visibleOffset:Math.abs(tabPages.library.getBoundingClientRect().left-tabPagesViewport.getBoundingClientRect().left),' +
   'libraryInert:tabPages.library.inert,discoverInert:tabPages.discover.inert,'+
+  'nativeWindow:document.body.classList.contains("gallery-a2-integrated-window"),'+
+  'bodyPadding:getComputedStyle(document.body).paddingTop,'+
+  'outerRadius:getComputedStyle(document.querySelector(".app")).borderTopLeftRadius,'+
+  'appFrame:(()=>{const r=document.querySelector(".app").getBoundingClientRect();return [r.x,r.y,r.width,r.height]})(),'+
+  'viewport:[innerWidth,innerHeight],'+
   'hiddenSample:document.body.textContent.includes("HIDDEN CI RECORD"),'+
   'fictional:demo.some(x=>x.id.startsWith("demo:")),'+
   'bridgeKeys:Object.keys(window.galleryStandalone||{}),'+
@@ -80,6 +85,12 @@ async function run(){
  assert(initial.visibleOffset<2,'Library panel must actually occupy the viewport on first load');
  assert.equal(initial.libraryInert,false);
  assert.equal(initial.discoverInert,true);
+ assert.equal(initial.nativeWindow,true);
+ assert.equal(initial.bodyPadding,'0px');
+ assert.equal(initial.outerRadius,'0px');
+ assert(Math.abs(initial.appFrame[0])<1&&Math.abs(initial.appFrame[1])<1);
+ assert(Math.abs(initial.appFrame[2]-initial.viewport[0])<2);
+ assert(Math.abs(initial.appFrame[3]-initial.viewport[1])<2);
  assert.equal(initial.sandboxed,true);
  assert.deepEqual(initial.bridgeKeys,['readSnapshot']);
  assert.equal(initial.fictional,false);
@@ -100,6 +111,12 @@ async function run(){
  assert(after.visibleOffset<2,'Library panel must actually occupy the viewport after reload');
  assert.equal(after.libraryInert,false);
  assert.equal(after.discoverInert,true);
+ assert.equal(after.nativeWindow,true);
+ assert.equal(after.bodyPadding,'0px');
+ assert.equal(after.outerRadius,'0px');
+ assert(Math.abs(after.appFrame[0])<1&&Math.abs(after.appFrame[1])<1);
+ assert(Math.abs(after.appFrame[2]-after.viewport[0])<2);
+ assert(Math.abs(after.appFrame[3]-after.viewport[1])<2);
  assert.deepEqual(after.library,['A2 independent library sample']);
  assert.deepEqual(after.history,['A2 independent library sample']);
  assert.equal(after.hiddenSample,false);

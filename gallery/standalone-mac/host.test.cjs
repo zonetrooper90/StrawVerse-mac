@@ -29,7 +29,10 @@ function setup(t){
    this.webContents.mainFrame={url:''};
    this.webContents.setWindowOpenHandler=fn=>{options.popups=fn};
    this.webContents.loadFile=async file=>{options.loaded=file;options.loadCount=(options.loadCount||0)+1};
+   this.webContents.executeJavaScript=async code=>{(options.modeMessages??=[]).push(code)};
    this.isDestroyed=()=>false;
+   this.isFullScreen=()=>Boolean(options.fullScreen);
+   this.isMaximized=()=>Boolean(options.filled);
    this.close=()=>this.emit('closed');
   }
   show(){options.shown=true}
@@ -91,6 +94,26 @@ test('A2 opens sandboxed window with exact-frame read-only snapshot',async t=>{
  host.win.emit('closed');
  assert.equal(handlers.has(IPC_CHANNEL),false);
  assert.equal((await host.handler(okEvent,{limit:40})).code,'ACCESS_DENIED');
+});
+test('native macOS window mode follows fullscreen/Fill state without new IPC',async t=>{
+ const {host,options,handlers}=setup(t);
+ assert.equal(options.window.titleBarStyle,'hiddenInset');
+ assert.notEqual(options.window.frame,false);
+ assert.notEqual(options.window.transparent,true);
+ host.win.webContents.emit('did-finish-load');
+ assert.match(options.modeMessages.at(-1),/'normal'/);
+ options.filled=true;
+ host.win.emit('maximize');
+ assert.match(options.modeMessages.at(-1),/'fill'/);
+ options.fullScreen=true;
+ host.win.emit('enter-full-screen');
+ assert.match(options.modeMessages.at(-1),/'fullscreen'/);
+ options.fullScreen=false;options.filled=false;
+ host.win.emit('leave-full-screen');
+ assert.match(options.modeMessages.at(-1),/'normal'/);
+ assert.deepEqual([...handlers.keys()],[IPC_CHANNEL]);
+ host.win.emit('closed');
+ assert.equal(handlers.has(IPC_CHANNEL),false);
 });
 test('A2 reload replaces only derived interface and keeps database state',async t=>{
  const {host,options,dir}=setup(t);

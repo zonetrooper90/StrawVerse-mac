@@ -21,6 +21,9 @@ function downloads() {
    +'</div></section>';
 }
 (function setupA2NativeLibrary(){
+ // This is the Mac-only integrated-window A2 renderer, not the browser release.
+ // Let macOS clip native window corners; never leave an HTML desktop gutter.
+ document.body.classList.add('gallery-a2-integrated-window');
  const notice=document.createElement('div');
  notice.id='gallery-a2-status';
  notice.className='gallery-a2-status';

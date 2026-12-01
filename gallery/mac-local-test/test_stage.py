@@ -49,6 +49,9 @@ class GalleryLocalTestStage(unittest.TestCase):
             html = app / "standalone-mac/Gallery-A2-Test.html"
             self.assertEqual(proof["renderer_html_sha256"], module.sha256(html))
             self.assertIn(b"const demo=[];", html.read_bytes())
+            self.assertIn(b"gallery-a2-integrated-window", html.read_bytes())
+            self.assertIn(b"-webkit-app-region:drag", html.read_bytes())
+            self.assertIn(b"border-radius:0!important", html.read_bytes())
             self.assertNotIn(b"const whSeed=[{", html.read_bytes())
             main = (app / "standalone-mac/main.cjs").read_text()
             self.assertIn("app.isPackaged", main)

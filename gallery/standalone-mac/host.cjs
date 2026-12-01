@@ -32,6 +32,9 @@ function createGalleryHost({ electron, uiFile, dataDir, onReload }) {
 
   const win = new BrowserWindow({
     title: 'Gallery — Standalone development A2',
+    // Native macOS window (not frame:false or a transparent custom window).
+    // Gallery fills its content area; macOS owns the outer clipping/corners.
+    titleBarStyle: 'hiddenInset',
     width: 1260, height: 830, minWidth: 760, minHeight: 540,
     show: false,
     webPreferences: {
@@ -49,6 +52,24 @@ function createGalleryHost({ electron, uiFile, dataDir, onReload }) {
   const contents = win.webContents;
   let alive = true;
   let reloading = false;
+  // Read-only state notification from native host to its own trusted view:
+  // no new renderer IPC or permission is introduced. Corners are always
+  // filled by Gallery; native macOS window clipping owns their outer shape.
+  const nativeMode = () => win.isFullScreen?.() ? 'fullscreen'
+    : win.isMaximized?.() ? 'fill' : 'normal';
+  const syncNativeMode = () => {
+    if (!alive || typeof contents.executeJavaScript !== 'function') return;
+    const mode = nativeMode();
+    contents.executeJavaScript(
+      'document.body?.setAttribute("data-gallery-native-window-mode",'
+      + JSON.stringify(mode) + ')'
+    ).catch(() => {});
+  };
+  contents.on('did-finish-load', syncNativeMode);
+  for (const event of ['maximize', 'unmaximize', 'enter-full-screen',
+                       'leave-full-screen', 'restore']) {
+    win.on(event, syncNativeMode);
+  }
   contents.setWindowOpenHandler(() => ({ action: 'deny' }));
   contents.on('will-navigate', event => event.preventDefault());
   contents.on('will-attach-webview', event => event.preventDefault());
