@@ -147,3 +147,21 @@ current exact SHA. A2-native renderer changes now trigger both native
 workflows; the package no longer requires an unrelated native test file
 change to be selected by GitHub paths. The original independent published
 HTML and checkpoint safeguards remain authoritative and unchanged.
+
+### 2026-12-02 — Fingerprint gate integration passed; final A2-only demonstration pending
+
+The CI infrastructure commit `4a1854a` passed exact original nine-shard
+browser `46771380121`, independent checkpoint integrity `46771380076`,
+real macOS Electron `46771380079`, and signed packaged macOS GUI
+`46771380098` without retry. A2's complete native DMG is available as
+GitHub artifact `15553609734`, is ad-hoc signed and NOT notarized, and
+must still undergo user-side visual testing. All original Gallery source
+and generated HTML/checkpoint blobs remained identical to the accepted
+baseline.
+
+This confirms the new workflow definition and native build, but not yet
+the skipped-browser fast path: because that commit edited the original
+browser workflow, GitHub correctly ran nine shards. A subsequent
+A2-only test hardening commit exercises the new GitHub path filter and
+strict `PASS_REUSED_BROWSER` on a prior verified identical protected Git
+tree, preserving original browser coverage for true Gallery releases.

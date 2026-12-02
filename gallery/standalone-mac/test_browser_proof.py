@@ -104,6 +104,23 @@ class BrowserReuseTests(unittest.TestCase):
         self.assertTrue(PROOF.protected_path("gallery/tests/test_transitions.py"))
         self.assertTrue(PROOF.protected_path("gallery/development/active-preview.json"))
 
+    def test_browser_workflow_and_action_are_critical_fingerprinted_inputs(self):
+        for protected in (
+            ".github/workflows/gallery-transition-ui.yml",
+            ".github/actions/gallery-browser/action.yml",
+            "gallery/Gallery-current.html",
+            "gallery/Gallery-development.html",
+            "gallery/checkpoints/current.json",
+        ):
+            with self.subTest(protected=protected):
+                changed = tree()
+                for entry in changed["tree"]:
+                    if entry["path"] == protected:
+                        entry["sha"] = "f" * 40
+                        break
+                self.assertNotEqual(PROOF.fingerprint(tree()),
+                                    PROOF.fingerprint(changed))
+
     def test_fail_closed_missing_or_truncated_or_duplicate_manifest(self):
         with self.assertRaises(PROOF.BrowserProofError):
             PROOF.fingerprint(tree(truncated=True))
