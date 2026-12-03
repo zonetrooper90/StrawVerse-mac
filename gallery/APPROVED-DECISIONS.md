@@ -912,3 +912,7 @@ Search capsule responsive so it cannot cover centered navigation. Scope is
 isolated A2 native renderer/Electron host and focused tests, never canonical
 source, released dual HTML files, artwork/checkpoint or protected branches.
 Physical Mac visual acceptance remains required after native/package CI.
+
+## 2026-12-03 — Approved narrow A2 native responsive smoke-test correction
+
+After the macOS ARM64 A2 single-row header native test failed at `wide navigation labels should be visible` because the runner may constrain its requested window width, the user explicitly directed **“make the correction.”** Approval is **test-only**: verify against actual CSS width; exercise both wide (>1100px, visible labels) and compact (<=1100px, icon-only) paths in the disposable native smoke, preserve nav centering/14px margins, accessibility names and tooltips, and restore zoom before all other Electron assertions. Keep application CSS, normal host behavior, artwork, canonical dual HTML, source, checkpoint, workflows and package security unchanged. Existing native and independent verification remains mandatory; no production release or numbered version is authorized.

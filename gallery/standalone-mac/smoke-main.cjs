@@ -95,24 +95,62 @@ async function run(){
  assert.deepEqual(initial.bridgeKeys,['readSnapshot']);
  assert.equal(initial.fictional,false);
 
- // Actual 1260px macOS developer renderer: truly centered navigation, wide
- // labels visible, hidden redundant branding and symmetrical outer margins.
+ // Hosted Mac screens may constrain the requested 1260px window below
+ // the approved 1100px responsive cutoff. Assert against the ACTUAL viewport
+ // first; exercise BOTH responsive branches in the disposable renderer using
+ // temporary zoom, then restore native zoom before all later smoke checks.
  const layoutProbe=()=>host.win.webContents.executeJavaScript(`(() => {
   const header=document.querySelector('.top').getBoundingClientRect();
   const nav=document.querySelector('.top .tabs').getBoundingClientRect();
   const setting=document.getElementById('settings').getBoundingClientRect();
-  const label=document.querySelector('.top .tab-label-wrap>span');
+  const labels=[...document.querySelectorAll('.top .tabs>.tab')].map(tab=>{
+   const span=tab.querySelector('.tab-label-wrap>span');
+   return {name:tab.dataset.view,ariaLabel:tab.getAttribute('aria-label'),
+    tooltip:tab.getAttribute('title'),maxWidth:getComputedStyle(span).maxWidth,
+    renderedWidth:span.getBoundingClientRect().width};
+  });
   return {headerHeight:header.height,navCenter:(nav.left+nav.right)/2,
    settingsRight:setting.right,viewport:innerWidth,
+   compactMedia:matchMedia('(max-width: 1100px)').matches,
    brandHidden:getComputedStyle(document.querySelector('.top .brand')).display==='none',
-   labelWidth:getComputedStyle(label).maxWidth};
+   labels};
  })()`);
- const wideLayout=await layoutProbe();
- assert.equal(wideLayout.brandHidden,true);
- assert(Math.abs(wideLayout.headerHeight-70)<1,'A2 native header height');
- assert(Math.abs(wideLayout.navCenter-wideLayout.viewport/2)<1,'nav window centering');
- assert(Math.abs(wideLayout.viewport-wideLayout.settingsRight-14)<1,'right edge symmetry');
- assert.notEqual(wideLayout.labelWidth,'0px','wide navigation labels should be visible');
+ const checkHeaderLayout=(layout,compact,stage)=>{
+  assert.equal(layout.viewport<=1100,compact,stage+' viewport breakpoint: '+JSON.stringify(layout));
+  assert.equal(layout.compactMedia,compact,stage+' responsive CSS media query');
+  assert.equal(layout.brandHidden,true,stage+' redundant branding hidden');
+  assert(Math.abs(layout.headerHeight-70)<1,stage+' A2 native header height');
+  assert(Math.abs(layout.navCenter-layout.viewport/2)<1,stage+' nav window centering');
+  assert(Math.abs(layout.viewport-layout.settingsRight-14)<1,stage+' right edge symmetry');
+  assert.deepEqual(layout.labels.map(label=>label.name),['discover','library','downloads'],
+   stage+' three tabs must be present');
+  for(const label of layout.labels){
+   const expected=label.name.charAt(0).toUpperCase()+label.name.slice(1);
+   assert.equal(label.ariaLabel,expected,stage+' accessible tab name');
+   assert.equal(label.tooltip,expected,stage+' tab tooltip');
+   assert.equal(label.maxWidth==='0px',compact,
+    stage+' '+expected+' label must match breakpoint: '+JSON.stringify(label));
+   if(compact)assert(label.renderedWidth<1,stage+' '+expected+' label must be visually hidden');
+   else assert(label.renderedWidth>1,stage+' '+expected+' label must be visible');
+  }
+ };
+ const nativeLayout=await layoutProbe();
+ checkHeaderLayout(nativeLayout,nativeLayout.viewport<=1100,'actual native viewport');
+ const originalZoom=host.win.webContents.getZoomFactor();
+ try{
+  for(const [factor,compact] of [[0.65,false],[1.6,true]]){
+   host.win.webContents.setZoomFactor(factor);
+   // Allow the existing 180ms max-width transition to finish; never disable it.
+   await new Promise(resolve=>setTimeout(resolve,300));
+   checkHeaderLayout(await layoutProbe(),compact,'responsive zoom '+factor);
+  }
+ }finally{
+  host.win.webContents.setZoomFactor(originalZoom);
+  await new Promise(resolve=>setTimeout(resolve,300));
+ }
+ const restoredLayout=await layoutProbe();
+ checkHeaderLayout(restoredLayout,nativeLayout.viewport<=1100,'restored native viewport');
+ assert(Math.abs(restoredLayout.viewport-nativeLayout.viewport)<2,'restore native CSS viewport');
  assert.deepEqual(host.win.getWindowButtonPosition(),{x:14,y:28},'native button alignment');
 
  // Search expansion must no longer change titlebar layout width on macOS.

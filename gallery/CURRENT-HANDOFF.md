@@ -76,3 +76,7 @@ Base SHA `842c022076fb5f7ebf55541208e54b06361044af`. Require exact-commit integr
 proof, real macOS 27 ARM64 Electron smoke, signed DMG packaged GUI smoke,
 and real user Mac review. These are **pending**; inspect current remote state
 before retrying or claiming any installer verified.
+
+## 2026-12-03 — A2 narrow/wide native test assumption correction (pending verification)
+
+Mac Electron retry on single-row header commit `4d885149cd16a620382ef61908d93a5d494b723d` obtained real macOS 27 ARM64 and failed in job `144526064045` (`47179595252` attempt 2): `SMOKE_FAILURE wide navigation labels should be visible`. Mac hosted renderer can be narrower than requested 1260px; labels are **intentionally icon-only at CSS viewport <= 1100px**. The first runner queue attempt cancelled; DMG run `47179595265` correctly blocked. User approved a narrowly scoped **smoke-test-only** correction checking actual width, and explicitly exercising both responsive CSS modes via temporary zoom in the disposable native test, restoring original zoom before remaining checks. No change to native UI, source, release HTML or checkpoint; independent integrity, strict browser fingerprint, real macOS Electron and packaged signed DMG proofs are pending on the correction commit. Inspect actual HEAD/runs, no automatic retries, retain physical Mac review as separate.

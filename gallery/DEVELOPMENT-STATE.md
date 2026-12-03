@@ -1742,3 +1742,9 @@ Gallery inputs ONLY through strict fingerprint gate. Keep the approved source,
 both generated HTML files, assets, checkpoint and full release workflows intact.
 Exact new commit and native run/job verification, temporary signed DMG size/SHA
 and user Mac visual acceptance remain **pending**. No released Gallery version.
+
+## 2026-12-03 — A2 native responsive header smoke test correction (approved; CI pending)
+
+User approved a **test-only** correction after actual macOS-27 ARM64 Electron run `47179595252` attempt 2, job `144526064045`, failed deterministically with `SMOKE_FAILURE wide navigation labels should be visible`. First attempt job `144515465164` never received a Mac runner (cancelled); dependent DMG run `47179595265` failed closed at gate `144515123327` and skipped package. Checkpoint integrity `47179595135` PASS; exact protected Git fingerprint browser gate PASS against prior full run `46771380121`. The code requested a 1260px window but assumed the actual Mac-hosted CSS viewport exceeded 1100px, ignoring OS display constraints. No Gallery release or application failure is yet established from that assertion.
+
+Approved correction modifies only `gallery/standalone-mac/smoke-main.cjs`: first test actual CSS viewport and its 1100px responsive mode, all three nav labels, aria-label/title names, native 70px header/centering/14px margin; use **temporary disposable Electron zoom** to test both truly wide visible-label and narrow icon-only modes on constrained host screens, then restore original zoom before Search, reload, data, security checks. Preserve full Mac/package verification, released HTML/source/assets/checkpoint and original browser checks. New candidate status is **unverified** until independent integrity, fingerprint browser proof, real native macOS 27 Electron smoke, ad-hoc-signed DMG and packaged Mac smoke PASS on its exact commit. No rerun or publisher dispatch. User physical visual review remains separately outstanding.
