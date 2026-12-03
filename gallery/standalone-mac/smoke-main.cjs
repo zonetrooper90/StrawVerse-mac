@@ -94,6 +94,27 @@ async function run(){
  assert.equal(initial.sandboxed,true);
  assert.deepEqual(initial.bridgeKeys,['readSnapshot']);
  assert.equal(initial.fictional,false);
+
+ // Actual 1260px macOS developer renderer: truly centered navigation, wide
+ // labels visible, hidden redundant branding and symmetrical outer margins.
+ const layoutProbe=()=>host.win.webContents.executeJavaScript(`(() => {
+  const header=document.querySelector('.top').getBoundingClientRect();
+  const nav=document.querySelector('.top .tabs').getBoundingClientRect();
+  const setting=document.getElementById('settings').getBoundingClientRect();
+  const label=document.querySelector('.top .tab-label-wrap>span');
+  return {headerHeight:header.height,navCenter:(nav.left+nav.right)/2,
+   settingsRight:setting.right,viewport:innerWidth,
+   brandHidden:getComputedStyle(document.querySelector('.top .brand')).display==='none',
+   labelWidth:getComputedStyle(label).maxWidth};
+ })()`);
+ const wideLayout=await layoutProbe();
+ assert.equal(wideLayout.brandHidden,true);
+ assert(Math.abs(wideLayout.headerHeight-70)<1,'A2 native header height');
+ assert(Math.abs(wideLayout.navCenter-wideLayout.viewport/2)<1,'nav window centering');
+ assert(Math.abs(wideLayout.viewport-wideLayout.settingsRight-14)<1,'right edge symmetry');
+ assert.notEqual(wideLayout.labelWidth,'0px','wide navigation labels should be visible');
+ assert.deepEqual(host.win.getWindowButtonPosition(),{x:14,y:28},'native button alignment');
+
  // Search expansion must no longer change titlebar layout width on macOS.
  const searchProbe=()=>host.win.webContents.executeJavaScript(
   '({expanded:document.getElementById("search").getAttribute("aria-expanded"),'+

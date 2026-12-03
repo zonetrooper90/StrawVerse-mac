@@ -1729,3 +1729,16 @@ User approved swapping repeated original full browser runs on temporary standalo
 **Signed temporary Mac test build:** GitHub artifact ID `15553609734` from run `46771380098`, archive `Gallery-A2-Local-Test-ADHOC-SIGNED-DMG` (GitHub artifact compressed ZIP bytes `121320067`). Inner DMG `Gallery-A2-Local-Test-0.0.0-test.1-arm64.dmg` = `121517015` bytes, SHA-256 `17d610814848381e91647cd771638800106f8530875b89c4751db30403ca1d26`, ad-hoc signed, real macOS 27.0.1 native packaged smoke `PACKAGED_A2_EMPTY_GALLERY_RELOAD_AND_IPC_PASSED`. Temporary unnotarized A2 test app, NOT an official Gallery release. Original verified full and lightweight HTML Git blobs remain `124f59396a2815b561398c5b6d0a7189b004cb21` and `585d01d79596d39f6cc319bf868c9231fbd7678d`, checkpoint `e3a3b36adfbb38f17b0746e812179d9b22055dd3`, no canonical Gallery edits.
 
 **One remaining approved optimization proof:** The infrastructure cutover commit necessarily ran the full browser regression because it changed that browser workflow. Next narrowly scoped A2-only *test addition*, not application visual change, must prove `gallery/standalone-mac/**` trigger starts both original native workflows and integrity, but starts **no original browser regression**; the read-only gate must emit `PASS_REUSED_BROWSER` referencing successful original browser run `46771380121` (or any equally verified identical protected tree) with protected Git fingerprint equality, correct ancestry and complete 9-shard+aggregate result. Both actual native Mac Electron and packaged DMG tests remain required and sequential. This is a separate CI verification, not approval of any new release/UI; failure stops native allocation without restart. The approved negative test addition checks that mutating the original browser workflow/action, HTML, and checkpoint always changes the protected fingerprint. Do not mark the fast path fully demonstrated until this second exact-commit check completes.
+
+## 2026-12-03 — A2 single-row native header prototype (verification pending)
+
+After user approval of Option B, next temporary A2 Mac test candidate changes
+ONLY A2 derived header CSS, adaptive Search, toolbar/navigation accessibility,
+native macOS traffic light position and focused real native/packaged tests.
+Base development branch HEAD `842c022076fb5f7ebf55541208e54b06361044af`: checkpoint integrity `46782354589`,
+native Electron `46782354654` and signed DMG `46782354586` all PASS. The
+original browser nine-shard proof `46771380121` applies to unchanged protected
+Gallery inputs ONLY through strict fingerprint gate. Keep the approved source,
+both generated HTML files, assets, checkpoint and full release workflows intact.
+Exact new commit and native run/job verification, temporary signed DMG size/SHA
+and user Mac visual acceptance remain **pending**. No released Gallery version.

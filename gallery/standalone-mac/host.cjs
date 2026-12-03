@@ -7,6 +7,8 @@ const { boundedLimit } = require('../integration/snapshot.cjs');
 
 const IPC_CHANNEL = 'gallery:standalone:snapshot:v1';
 const PRIVATE_PARTITION = 'gallery-standalone-a2-temporary';
+// Center native 14px traffic lights in the 70px A2 Mac header.
+const TRAFFIC_LIGHT_POSITION = Object.freeze({ x:14, y:28 });
 
 function createGalleryHost({ electron, uiFile, dataDir, onReload, nativeSmokeWindow = false }) {
   if (!electron || typeof electron.BrowserWindow !== 'function' ||
@@ -41,6 +43,7 @@ function createGalleryHost({ electron, uiFile, dataDir, onReload, nativeSmokeWin
     // Native macOS window (not frame:false or a transparent custom window).
     // Gallery fills its content area; macOS owns the outer clipping/corners.
     titleBarStyle: 'hiddenInset',
+    trafficLightPosition: { ...TRAFFIC_LIGHT_POSITION },
     ...initialFrame, minWidth: 760, minHeight: 540,
     show: false,
     webPreferences: {
@@ -66,6 +69,10 @@ function createGalleryHost({ electron, uiFile, dataDir, onReload, nativeSmokeWin
   const syncNativeMode = () => {
     if (!alive || typeof contents.executeJavaScript !== 'function') return;
     const mode = nativeMode();
+    // Restore native button alignment if macOS resets it after Fill/fullscreen.
+    if(mode!=='fullscreen' && typeof win.setWindowButtonPosition==='function'){
+      win.setWindowButtonPosition(TRAFFIC_LIGHT_POSITION);
+    }
     contents.executeJavaScript(
       'document.body?.setAttribute("data-gallery-native-window-mode",'
       + JSON.stringify(mode) + ')'

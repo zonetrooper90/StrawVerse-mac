@@ -49,6 +49,8 @@ class GalleryLocalTestStage(unittest.TestCase):
             self.assertIn("nativeSmokeWindow", host)
             self.assertIn("width: 820, height: 550", host)
             self.assertIn("width: 1260, height: 830", host)
+            self.assertIn("trafficLightPosition: { ...TRAFFIC_LIGHT_POSITION }", host)
+            self.assertIn("const TRAFFIC_LIGHT_POSITION = Object.freeze({ x:14, y:28 })", host)
             self.assertTrue((app / "standalone-mac/preload.cjs").is_file())
             self.assertTrue((app / "standalone-mac/main.cjs").is_file())
             html = app / "standalone-mac/Gallery-A2-Test.html"
@@ -61,6 +63,10 @@ class GalleryLocalTestStage(unittest.TestCase):
             # old A2 class-only search override. Prove BOTH state rules now
             # defeat it, preserving constant box and padding dimensions.
             css = (HERE.parent / "standalone-mac/live-status.css").read_text()
+            self.assertIn("grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr)", css)
+            self.assertIn("height:70px;min-height:70px;padding:0 14px!important", css)
+            self.assertIn("@media(max-width:1100px)", css)
+            self.assertIn("--g1-capsule-width:min(310px,calc(50vw - 215px))", css)
             for selector in (
                 r"body\.gallery-a2-integrated-window\[data-theme\] #header-search \.header-search-field",
                 r"body\.gallery-a2-integrated-window\[data-theme\] #header-search\.is-open \.header-search-field",

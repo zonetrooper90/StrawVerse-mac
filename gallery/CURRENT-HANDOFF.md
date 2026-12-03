@@ -62,3 +62,17 @@ Prior candidate `2dcdce6876c471552aaf051c243604eda307eada` had running browser `
 ## 2026-12-02 — Infrastructure cutover passes all exact checks; A2-only reuse proof pending
 
 Commit `4a1854a0657e681e2279f3c20ae5ec5590361c73` PASSED original 9-shard full browser regression `46771380121` + aggregate `143095711491`, integrity `46771380076`, actual macOS-27 Electron `46771380079` (job `143095812661`) and signed native-package GUI test `46771380098` (job `143096531490`). Temporary tested DMG artifact `15553609734`, inner 121,517,015 bytes SHA-256 `17d610814848381e91647cd771638800106f8530875b89c4751db30403ca1d26`, NOT notarized/release. All original release HTML/assets/checkpoint Git blobs unchanged. The final approved isolated proof is a Mac-only `gallery/standalone-mac/test_browser_proof.py` strengthened-negative-tests commit plus docs: ensure GitHub omits original browser workflow and new native gate shows `PASS_REUSED_BROWSER` for matching protected Git tree, then real Mac Electron and packaged DMG pass sequentially. Do not blind rerun existing runs. User physical Mac review of Discover first boot, Cmd+R background flash and Search smoothness remains pending.
+
+## 2026-12-03 — New A2 native header candidate; verify GitHub
+
+User approved next **temporary A2 Mac** prototype: 70px single-row native
+header; no in-window logo/name/version; truly centered three-tab navigation;
+icon-only navigation below 1100px with retained labels for accessibility;
+14px matching outer margins, native traffic lights vertically aligned to
+toolbar, and original right button spacing; responsive Search clip reveal
+must not overlap center tabs. Native normal/Fill/fullscreen, all themes,
+secondary pages, source/HTML/assets/checkpoint and security unchanged.
+Base SHA `842c022076fb5f7ebf55541208e54b06361044af`. Require exact-commit integrity, A2 fingerprint browser
+proof, real macOS 27 ARM64 Electron smoke, signed DMG packaged GUI smoke,
+and real user Mac review. These are **pending**; inspect current remote state
+before retrying or claiming any installer verified.

@@ -893,3 +893,22 @@ User explicitly approved the narrowly scoped A2 CI optimization: start the real 
 ## 2026-12-02 — Approved A2-only reuse of fingerprint-matched full browser regression
 
 User expressly approved a narrow CI acceleration: for temporary **Mac-only** interface/host/test changes, do not repeat the approximately 20-minute original full/lightweight/subtitle browser regression on unchanged Gallery HTML, source, tests and assets. Instead use read-only GitHub proof of a previously successful original nine-shard browser run with strict full protected Git tree fingerprint equality between that run's commit and the current A2 candidate, including the original browser workflow, runner action and test scripts. Reuse must fail closed on missing/different proofs, a failed/pending exact current-run, stale branch, truncated Git trees and API errors. Keep the existing source/checkpoint security preflight, real Apple Silicon macOS Electron smoke, signed DMG and packaged real GUI smoke, and strict serial native sequence. Preserve *all* unchanged original browser suite coverage and exact-published-commit independent browser/integrity checks for actual full/lightweight release milestones, and publisher/immutable checkpoint protections. No A2 visual/content changes or release are approved by this workflow decision. The one-time CI cutover itself requires a full exact-commit regression and independent integrity plus native proof. This does not bypass user Mac visual acceptance.
+
+## 2026-12-03 — Approved temporary A2 native single-row Mac header prototype
+
+The user approved implementing the reviewed one-row Option B header in the
+next **temporary A2 Mac prototype**, not a Gallery numbered release. Remove
+redundant in-window Gallery icon/name and development version badge (the name
+lives in the macOS menu bar and About); keep Discover, Library, Downloads
+**centered in the window**. Keep labels and icons at wide widths and icon-only
+navigation at narrow widths with accessible names and tooltips. Maintain the
+existing Search, Watch History and Settings icons, spacing, states, and motion.
+Match the right Settings button outer edge to the native red traffic light's
+left edge (14px each), and vertically center genuine traffic lights in the
+single native header row. Preserve normal, Fill and Full Screen behavior, native
+corners, window dragging, all themes, secondary-page navigation, Search's
+smooth reveal, keyboard controls and read-only security. Make the Mac-only
+Search capsule responsive so it cannot cover centered navigation. Scope is
+isolated A2 native renderer/Electron host and focused tests, never canonical
+source, released dual HTML files, artwork/checkpoint or protected branches.
+Physical Mac visual acceptance remains required after native/package CI.

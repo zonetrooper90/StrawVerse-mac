@@ -98,7 +98,12 @@ async function runPackagedSmoke(dataDir) {
       'radius:getComputedStyle(document.querySelector(".app")).borderTopLeftRadius,' +
       'headerDrag:getComputedStyle(document.querySelector(".top")).getPropertyValue("-webkit-app-region"),' +
       'searchDrag:getComputedStyle(document.getElementById("search")).getPropertyValue("-webkit-app-region"),' +
-      'brandPad:getComputedStyle(document.querySelector(".top .brand-row")).paddingLeft,' +
+      'layout:(()=>{const top=document.querySelector(".top").getBoundingClientRect();'+
+      'const navEl=document.querySelector(".top .tabs");const nav=navEl.getBoundingClientRect();'+
+      'const setting=document.getElementById("settings").getBoundingClientRect();'+
+      'return {headerHeight:top.height,brandHidden:getComputedStyle(document.querySelector(".top .brand")).display==="none",'+
+      'navCenter:(nav.left+nav.right)/2,rightGap:innerWidth-setting.right,'+
+      'iconOnly:getComputedStyle(navEl.querySelector(".tab-label-wrap>span")).maxWidth==="0px"};})(),'+
       'bounds:(()=>{const r=document.querySelector(".app").getBoundingClientRect();return [r.x,r.y,r.width,r.height]})(),' +
       'viewport:[innerWidth,innerHeight]})'
     );
@@ -111,7 +116,13 @@ async function runPackagedSmoke(dataDir) {
         Math.abs(actual.bounds[0]) >= 1 || Math.abs(actual.bounds[1]) >= 1 ||
         Math.abs(actual.bounds[2]-actual.viewport[0]) >= 2 ||
         Math.abs(actual.bounds[3]-actual.viewport[1]) >= 2 ||
-        actual.brandPad !== (expectedMode === 'fullscreen' ? '0px' : '72px')) {
+        !actual.layout.brandHidden || !actual.layout.iconOnly ||
+        Math.abs(actual.layout.headerHeight-70)>1 ||
+        Math.abs(actual.layout.navCenter-actual.viewport[0]/2)>1 ||
+        Math.abs(actual.layout.rightGap-14)>1 ||
+        (expectedMode !== 'fullscreen' &&
+         (host.win.getWindowButtonPosition?.()?.x !== 14 ||
+          host.win.getWindowButtonPosition?.()?.y !== 28))) {
       throw new Error('PACKAGED_MAC_NATIVE_INTEGRATED_WINDOW_MISMATCH_' +
         expectedMode + '_' + JSON.stringify(actual));
     }
@@ -178,7 +189,9 @@ async function runPackagedSmoke(dataDir) {
       'transition:getComputedStyle(document.getElementById("header-search-field")).transitionProperty,' +
       'clipPath:getComputedStyle(document.getElementById("header-search-field")).clipPath,' +
       'reducedMotion:window.matchMedia("(prefers-reduced-motion: reduce)").matches,' +
-      'drag:getComputedStyle(document.getElementById("header-search-field")).getPropertyValue("-webkit-app-region")})'
+      'drag:getComputedStyle(document.getElementById("header-search-field")).getPropertyValue("-webkit-app-region"),' +
+      'navRight:document.querySelector(".top .tabs").getBoundingClientRect().right,' +
+      'capsuleLeft:(()=>{const s=document.getElementById("header-search");return s.getBoundingClientRect().right-parseFloat(getComputedStyle(s,"::before").width)})()})'
     );
     const closedSearch = await searchGeometry();
     // Require normal search animation OR proper reduced-motion suppression.
@@ -195,10 +208,13 @@ async function runPackagedSmoke(dataDir) {
       throw new Error('PACKAGED_MAC_SEARCH_REVEAL_CONTRACT_' + JSON.stringify(closedSearch));
     }
     await host.win.webContents.executeJavaScript('document.getElementById("search").click()');
+    // Measure final capsule footprint only after 360ms reveal has finished.
+    await new Promise(resolve => setTimeout(resolve, 420));
     const openedSearch = await searchGeometry();
     if (openedSearch.expanded !== 'true' ||
         Math.abs(openedSearch.width - closedSearch.width) >= 1 ||
-        openedSearch.padding !== closedSearch.padding)
+        openedSearch.padding !== closedSearch.padding ||
+        openedSearch.capsuleLeft - openedSearch.navRight < 8)
       throw new Error('PACKAGED_MAC_SEARCH_OPEN_GEOMETRY_' + JSON.stringify({closedSearch,openedSearch}));
     await host.win.webContents.executeJavaScript('document.getElementById("search").click()');
     const restoredSearch = await searchGeometry();

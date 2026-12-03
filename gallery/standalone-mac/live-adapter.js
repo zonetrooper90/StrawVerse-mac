@@ -24,6 +24,12 @@ function downloads() {
  // This is the Mac-only integrated-window A2 renderer, not the browser release.
  // Let macOS clip native window corners; never leave an HTML desktop gutter.
  document.body.classList.add('gallery-a2-integrated-window');
+ // Icon-only mode hides text visually, never semantically.
+ for(const tab of document.querySelectorAll('.top .tabs>.tab')){
+  const name=tab.dataset.view;
+  if(name){const label=name.charAt(0).toUpperCase()+name.slice(1);
+   tab.setAttribute('aria-label',label);tab.setAttribute('title',label);}
+ }
  const notice=document.createElement('div');
  notice.id='gallery-a2-status';
  notice.className='gallery-a2-status';

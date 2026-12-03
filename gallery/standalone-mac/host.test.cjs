@@ -30,6 +30,8 @@ function setup(t,{nativeSmokeWindow=false}={}){
    this.webContents.setWindowOpenHandler=fn=>{options.popups=fn};
    this.webContents.loadFile=async file=>{options.loaded=file;options.loadCount=(options.loadCount||0)+1};
    this.webContents.executeJavaScript=async code=>{(options.modeMessages??=[]).push(code)};
+   this.setWindowButtonPosition=point=>{options.trafficPosition={...point}};
+   this.getWindowButtonPosition=()=>options.trafficPosition||arg.trafficLightPosition;
    this.isDestroyed=()=>false;
    this.isFullScreen=()=>Boolean(options.fullScreen);
    this.isMaximized=()=>Boolean(options.filled);
@@ -100,10 +102,12 @@ test('A2 opens sandboxed window with exact-frame read-only snapshot',async t=>{
 test('native macOS window mode follows fullscreen/Fill state without new IPC',async t=>{
  const {host,options,handlers}=setup(t);
  assert.equal(options.window.titleBarStyle,'hiddenInset');
+ assert.deepEqual(options.window.trafficLightPosition,{x:14,y:28});
  assert.notEqual(options.window.frame,false);
  assert.notEqual(options.window.transparent,true);
  host.win.webContents.emit('did-finish-load');
  assert.match(options.modeMessages.at(-1),/"normal"/);
+ assert.deepEqual(host.win.getWindowButtonPosition(),{x:14,y:28});
  options.filled=true;
  host.win.emit('maximize');
  assert.match(options.modeMessages.at(-1),/"fill"/);
@@ -113,6 +117,7 @@ test('native macOS window mode follows fullscreen/Fill state without new IPC',as
  options.fullScreen=false;options.filled=false;
  host.win.emit('leave-full-screen');
  assert.match(options.modeMessages.at(-1),/"normal"/);
+ assert.deepEqual(host.win.getWindowButtonPosition(),{x:14,y:28});
  assert.deepEqual([...handlers.keys()],[IPC_CHANNEL]);
  host.win.emit('closed');
  assert.equal(handlers.has(IPC_CHANNEL),false);
