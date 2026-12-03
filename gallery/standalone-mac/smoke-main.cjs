@@ -86,6 +86,9 @@ async function run(){
  assert.equal(initial.libraryInert,true);
  assert.equal(initial.discoverInert,false);
  assert.equal(initial.nativeWindow,true);
+ assert.equal(host.win.getBackgroundColor().toLowerCase(),'#0a1014',
+  'real Electron window must keep an opaque dark native backing while shrinking');
+ assert.equal(host.win.hasShadow(),true,'macOS native window shadow preserved');
  assert.equal(initial.bodyPadding,'0px');
  assert.equal(initial.outerRadius,'0px');
  assert(Math.abs(initial.appFrame[0])<1&&Math.abs(initial.appFrame[1])<1);

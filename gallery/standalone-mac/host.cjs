@@ -9,6 +9,9 @@ const IPC_CHANNEL = 'gallery:standalone:snapshot:v1';
 const PRIVATE_PARTITION = 'gallery-standalone-a2-temporary';
 // Center native 14px traffic lights in the 70px A2 Mac header.
 const TRAFFIC_LIGHT_POSITION = Object.freeze({ x:14, y:28 });
+// Opaque native desktop backing for all six A2 themes (CSS --desktop).
+// Do not expose Electron's default white surface while a native resize repaints.
+const NATIVE_DESKTOP_BACKGROUND = '#0a1014';
 
 function createGalleryHost({ electron, uiFile, dataDir, onReload, nativeSmokeWindow = false }) {
   if (!electron || typeof electron.BrowserWindow !== 'function' ||
@@ -44,6 +47,7 @@ function createGalleryHost({ electron, uiFile, dataDir, onReload, nativeSmokeWin
     // Gallery fills its content area; macOS owns the outer clipping/corners.
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { ...TRAFFIC_LIGHT_POSITION },
+    backgroundColor: NATIVE_DESKTOP_BACKGROUND,
     ...initialFrame, minWidth: 760, minHeight: 540,
     show: false,
     webPreferences: {
@@ -61,6 +65,34 @@ function createGalleryHost({ electron, uiFile, dataDir, onReload, nativeSmokeWin
   const contents = win.webContents;
   let alive = true;
   let reloading = false;
+  // Experimental A2-only native compositing correction: shrinking can leave
+  // stale macOS shadow/surface pixels outside an already reflowed renderer.
+  // Coalesce shadow recomputation while dragging; refresh once more when the
+  // manual drag ends. No DOM/CSS, window geometry or shadow style changes.
+  let lastWindowSize = win.getSize();
+  let lastShadowInvalidation = 0;
+  let shrankDuringDrag = false;
+  win.on('resize', () => {
+    const next = win.getSize();
+    const shrinking = next[0] < lastWindowSize[0] || next[1] < lastWindowSize[1];
+    lastWindowSize = next;
+    if (!alive || win.isFullScreen?.() || win.isMaximized?.()) {
+      shrankDuringDrag = false;
+      return;
+    }
+    if (!shrinking) return;
+    shrankDuringDrag = true;
+    const now = Date.now();
+    if (now - lastShadowInvalidation >= 32 && typeof win.invalidateShadow === 'function') {
+      win.invalidateShadow();
+      lastShadowInvalidation = now;
+    }
+  });
+  win.on('resized', () => {
+    if (!alive || !shrankDuringDrag) return;
+    shrankDuringDrag = false;
+    if (typeof win.invalidateShadow === 'function') win.invalidateShadow();
+  });
   // Read-only state notification from native host to its own trusted view:
   // no new renderer IPC or permission is introduced. Corners are always
   // filled by Gallery; native macOS window clipping owns their outer shape.

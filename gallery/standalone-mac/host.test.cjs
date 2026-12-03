@@ -25,6 +25,10 @@ function setup(t,{nativeSmokeWindow=false}={}){
   constructor(arg){
    super();
    options.window=arg;
+   this.nativeSize=[arg.width,arg.height];
+   this.getSize=()=>[...this.nativeSize];
+   this.setSize=(w,h)=>{this.nativeSize=[w,h];this.emit('resize')};
+   this.invalidateShadow=()=>{options.shadowInvalidations=(options.shadowInvalidations||0)+1};
    this.webContents=new EventEmitter();
    this.webContents.mainFrame={url:''};
    this.webContents.setWindowOpenHandler=fn=>{options.popups=fn};
@@ -121,6 +125,31 @@ test('native macOS window mode follows fullscreen/Fill state without new IPC',as
  assert.deepEqual([...handlers.keys()],[IPC_CHANNEL]);
  host.win.emit('closed');
  assert.equal(handlers.has(IPC_CHANNEL),false);
+});
+test('opaque native backing and shadow refresh only during shrinking',async t=>{
+ const {host,options}=setup(t);
+ assert.equal(options.window.backgroundColor,'#0a1014');
+ assert.notEqual(options.window.transparent,true);
+ assert.notEqual(options.window.hasShadow,false);
+ assert.deepEqual(host.win.getSize(),[1260,830]);
+ host.win.setSize(1220,800);
+ assert.equal(options.shadowInvalidations,1,'first actual shrink invalidates shadow');
+ host.win.setSize(1260,830);
+ assert.equal(options.shadowInvalidations,1,'growing must not invalidate shadow');
+ host.win.emit('resized');
+ assert.equal(options.shadowInvalidations,2,'manual resize completion clears last stale pixels');
+ host.win.emit('resized');
+ assert.equal(options.shadowInvalidations,2,'no repeated invalidation after completion');
+ options.fullScreen=true;
+ host.win.setSize(1160,780);
+ assert.equal(options.shadowInvalidations,2,'no shadow change during fullscreen');
+ options.fullScreen=false;options.filled=true;
+ host.win.setSize(1130,760);
+ assert.equal(options.shadowInvalidations,2,'no shadow change during Fill');
+ options.filled=false;
+ host.win.emit('closed');
+ host.win.setSize(1100,740);
+ assert.equal(options.shadowInvalidations,2,'no changes after close');
 });
 test('packaged-only smoke uses a native floating initial frame before first macOS zoom',async t=>{
  const {host,options,handlers}=setup(t,{nativeSmokeWindow:true});
