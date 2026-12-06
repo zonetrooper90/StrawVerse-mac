@@ -125,8 +125,8 @@ class GalleryLocalTestStage(unittest.TestCase):
             script = r"""
 const assert=require('node:assert/strict');
 const {EventEmitter}=require('node:events');
-const media=require(process.argv[2]);
-const picked=process.argv[3];
+const media=require(process.argv[1]);
+const picked=process.argv[2];
 let handler,registered,code;
 const electron={
  protocol:{registerSchemesAsPrivileged:x=>{registered=x}},
