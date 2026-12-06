@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import re
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -39,6 +40,7 @@ class GalleryLocalTestStage(unittest.TestCase):
             self.assertEqual(set(package["build"]["files"]), {
                 "standalone-mac/main.cjs", "standalone-mac/host.cjs",
                 "standalone-mac/preload.cjs", "standalone-mac/Gallery-A2-Test.html",
+                "standalone-mac/local-playback.cjs",
                 "integration/gallery-store.cjs", "integration/snapshot.cjs",
                 "package.json",
             })
@@ -58,6 +60,22 @@ class GalleryLocalTestStage(unittest.TestCase):
             self.assertIn("const TRAFFIC_LIGHT_POSITION = Object.freeze({ x:14, y:28 })", host)
             self.assertTrue((app / "standalone-mac/preload.cjs").is_file())
             self.assertTrue((app / "standalone-mac/main.cjs").is_file())
+            player = app / "standalone-mac/local-playback.cjs"
+            self.assertTrue(player.is_file())
+            subprocess.run(["node", "--check", str(player)], check=True,
+                           capture_output=True, timeout=10)
+            module_text = player.read_text()
+            self.assertIn("gallery-local://selected/video", module_text)
+            self.assertIn("registerSchemesAsPrivileged", module_text)
+            self.assertIn("req.url!==VIDEO_URL", module_text)
+            self.assertIn("Content-Range", module_text)
+            self.assertIn("showOpenDialog(win", module_text)
+            self.assertNotIn("http://", module_text)
+            self.assertNotIn("https://", module_text)
+            self.assertEqual(proof["local_playback"],
+                             "explicit-file-picker-single-video-prototype")
+            self.assertIn("details.url !== 'gallery-local://selected/video'", host)
+            self.assertIn("Open Local Video", (app / "standalone-mac/main.cjs").read_text())
             html = app / "standalone-mac/Gallery-A2-Test.html"
             self.assertEqual(proof["renderer_html_sha256"], module.sha256(html))
             self.assertIn(b"const demo=[];", html.read_bytes())
@@ -95,6 +113,55 @@ class GalleryLocalTestStage(unittest.TestCase):
             self.assertNotIn("database.db", main)
             with self.assertRaisesRegex(ValueError, "empty directory"):
                 module.stage(output)
+
+
+    def test_explicit_selected_file_and_bounded_range_protocol(self):
+        with tempfile.TemporaryDirectory(prefix="gallery-local-player-contract-") as directory:
+            location = Path(directory)
+            output = location / "stage"
+            module.stage(output)
+            media = location / "user-picked.webm"
+            media.write_bytes(b"abcdef")
+            script = r"""
+const assert=require('node:assert/strict');
+const {EventEmitter}=require('node:events');
+const media=require(process.argv[2]);
+const picked=process.argv[3];
+let handler,registered,code;
+const electron={
+ protocol:{registerSchemesAsPrivileged:x=>{registered=x}},
+ session:{fromPartition:()=>({protocol:{
+  handle:(scheme,fn)=>{assert.equal(scheme,'gallery-local');handler=fn;},
+  unhandle:scheme=>assert.equal(scheme,'gallery-local')
+ }})},
+ dialog:{showOpenDialog:async()=>({canceled:false,filePaths:[picked]})}
+};
+const win=new EventEmitter();win.webContents=new EventEmitter();
+win.webContents.executeJavaScript=async text=>{code=text};
+(async()=>{
+ media.setupScheme(electron);
+ assert.deepEqual(registered.map(x=>x.scheme),['gallery-local']);
+ assert.equal(registered[0].privileges.secure,true);
+ const session=media.install({electron,win,partition:'gallery-standalone-a2-temporary'});
+ assert.equal((await handler(new Request(media.VIDEO_URL))).status,404);
+ assert.equal(await session.choose(),true);
+ assert(code.includes('galleryOpenLocalVideo('));
+ assert(!code.includes(picked),'absolute file path must not enter renderer');
+ const res=await handler(new Request(media.VIDEO_URL,{
+  headers:{range:'bytes=2-4'}}));
+ assert.equal(res.status,206);
+ assert.equal(res.headers.get('content-range'),'bytes 2-4/6');
+ assert.equal(await res.text(),'cde');
+ const forbidden=await handler(new Request('gallery-local://other/video'));
+ assert.equal(forbidden.status,404);
+ assert.equal((await handler(new Request(media.VIDEO_URL,{
+  headers:{range:'bytes=20-30'}}))).status,416);
+ win.emit('closed');
+ assert.equal((await handler(new Request(media.VIDEO_URL))).status,404);
+})().catch(err=>{console.error(err);process.exitCode=1;});
+"""
+            subprocess.run(["node", "-e", script, str(output / "app/standalone-mac/local-playback.cjs"),
+                            str(media)], check=True, capture_output=True, timeout=15)
 
     def test_refuse_source_checkout_output(self):
         with self.assertRaisesRegex(ValueError, "outside the repository"):
