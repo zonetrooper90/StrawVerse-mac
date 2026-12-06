@@ -268,3 +268,49 @@ assert "workflow_dispatch" in BROWSER and "gh workflow run gallery-transition-ui
 assert "python3 gallery/standalone-mac/browser-proof.py" in A2_DEVELOPER
 assert "python3 gallery/standalone-mac/browser-proof.py" in A2_PACKAGE
 print("PASS A2-only reuse of fingerprint-matched full browser results; exact published-build and full browser suites remain mandatory")
+
+
+# Exact-source A2 appearance opt-in regression. This is intentionally a real
+# disposable build test, not a bypass of the complete browser proof. The
+# source/test change triggers a fresh original nine-shard browser regression
+# on the exact commit, restoring legitimate protected-input evidence after
+# the approved isolated appearance-preview scripts changed that fingerprint.
+import hashlib
+import subprocess
+import sys
+import tempfile
+
+assert triggers(bp, ["gallery/tests/test_ci_trigger_policy.py"]), (
+    "This test-only correction must trigger complete exact-commit browser CI"
+)
+assert not triggers(bp, ["gallery/standalone-mac/build-ui.py"]), (
+    "A2-only changes must not silently trigger or weaken original browser CI"
+)
+source_paths = [
+    ROOT / "gallery/src/styles/28-unified-headers-and-history-frame.css",
+    ROOT / "gallery/src/js/19h-bootstrap.js",
+    ROOT / "gallery/Gallery-current.html",
+    ROOT / "gallery/Gallery-development.html",
+    ROOT / "gallery/checkpoints/current.json",
+]
+before = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in source_paths}
+with tempfile.TemporaryDirectory(prefix="gallery-a2-appearance-gate-") as directory:
+    from pathlib import Path as _Path
+    ordinary = _Path(directory) / "normal.html"
+    accepted = _Path(directory) / "accepted.html"
+    cmd = [sys.executable, str(ROOT / "gallery/standalone-mac/build-ui.py"),
+           "--mode", "development", "--output"]
+    subprocess.run(cmd + [str(ordinary)], check=True, capture_output=True, timeout=90)
+    subprocess.run(cmd + [str(accepted), "--appearance-preview"],
+                   check=True, capture_output=True, timeout=90)
+    baseline = ordinary.read_bytes()
+    candidate = accepted.read_bytes()
+    assert baseline != candidate, "Appearance opt-in produced no real change"
+    assert b"gallery.previewAppearance.mode" not in baseline, "Default A2 renderer unexpectedly changed"
+    assert b"gallery.previewAppearance.mode" in candidate, "Accepted appearance mode selector missing"
+    assert b"data-gallery-tint" in candidate, "Accepted tint selector missing"
+    assert b"gallery-a2-integrated-window" in baseline
+    assert b"gallery-a2-integrated-window" in candidate
+after = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in source_paths}
+assert before == after, "Disposable A2 rehearsal modified authoritative Gallery files"
+print("PASS opt-in A2 Revision 06 appearance rehearsal, existing A2/default HTML untouched, complete exact-commit browser CI still required")
