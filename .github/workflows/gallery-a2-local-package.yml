@@ -152,15 +152,51 @@ jobs:
           EXE="$APP/Contents/MacOS/Gallery A2 Local Test"
           test -x "$EXE"
           export GALLERY_A2_PACKAGED_SMOKE_RESULT="$RUNNER_TEMP/gallery-a2-packaged-smoke.json"
-          set +e
-          "$EXE" > "$RUNNER_TEMP/gallery-a2-packaged-launch.log" 2>&1
-          EXIT_CODE=$?
-          set -e
-          if [[ "$EXIT_CODE" -ne 0 ]]; then
-            echo "Packaged GUI launch/renderer smoke failed with exit $EXIT_CODE" >&2
-            tail -80 "$RUNNER_TEMP/gallery-a2-packaged-launch.log" >&2
-            exit 1
-          fi
+          # This watchdog lives OUTSIDE Electron. An early native modal,
+          # synchronous main-process stall or blocked event loop cannot bypass
+          # it. Preserve all original packaged GUI assertions below.
+          export GALLERY_A2_PACKAGED_EXE="$EXE"
+          python3 - <<'PY'
+          import os, pathlib, signal, subprocess, sys
+          executable = os.environ["GALLERY_A2_PACKAGED_EXE"]
+          logfile = pathlib.Path(os.environ["RUNNER_TEMP"]) / "gallery-a2-packaged-launch.log"
+          timeout_seconds = 125
+          timed_out = False
+          code = None
+          with logfile.open("wb") as stream:
+              process = subprocess.Popen([executable], stdout=stream, stderr=subprocess.STDOUT,
+                                         start_new_session=True, close_fds=True)
+              try:
+                  code = process.wait(timeout=timeout_seconds)
+              except subprocess.TimeoutExpired:
+                  timed_out = True
+                  # Terminate the entire child process group, not just the
+                  # Electron parent, so renderer/helpers cannot strand CI.
+                  try:
+                      os.killpg(process.pid, signal.SIGTERM)
+                  except ProcessLookupError:
+                      pass
+                  try:
+                      process.wait(timeout=5)
+                  except subprocess.TimeoutExpired:
+                      try:
+                          os.killpg(process.pid, signal.SIGKILL)
+                      except ProcessLookupError:
+                          pass
+                      process.wait(timeout=5)
+          if timed_out or code != 0:
+              print(f"PACKAGED_MAC_GUI_{'EXTERNAL_TIMEOUT' if timed_out else 'EXIT_FAILURE'} "
+                    f"exit={code} limit={timeout_seconds}s", file=sys.stderr)
+              print("START_PACKAGED_MAC_GUI_DIAGNOSTIC", file=sys.stderr)
+              # CI-only aggregate errors; never print user database rows,
+              # environment secrets or arbitrary personal file content.
+              text = logfile.read_text(encoding="utf-8", errors="replace")
+              print(text[-12000:] if text else "(packaged app produced no output)",
+                    file=sys.stderr)
+              print("END_PACKAGED_MAC_GUI_DIAGNOSTIC", file=sys.stderr)
+              sys.exit(1)
+          print("PACKAGED_MAC_GUI_CHILD_EXITED_SUCCESSFULLY")
+          PY
           GALLERY_A2_PACKAGED_SMOKE_RESULT="$GALLERY_A2_PACKAGED_SMOKE_RESULT" python3 - <<'PY'
           import json, os, pathlib
           result = json.loads(pathlib.Path(os.environ["GALLERY_A2_PACKAGED_SMOKE_RESULT"]).read_text())
