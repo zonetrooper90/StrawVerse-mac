@@ -6,6 +6,8 @@ builder remains authoritative for style/script ordering and artwork modes.
 Every Cmd+R in the development Electron shell reruns this script.
 """
 import argparse
+import ast
+import hashlib
 import importlib.util
 import shutil
 import tempfile
@@ -14,6 +16,39 @@ from pathlib import Path
 GALLERY = Path(__file__).resolve().parents[1]
 SCRIPT = Path(__file__).resolve().parent
 BUILDER = GALLERY / "tools" / "build-gallery.py"
+APPEARANCE_CANDIDATE = GALLERY / "changes" / "previews" / "2026-12-06-appearance-accessibility-contrast-preview-06.py"
+
+def git_blob(raw):
+    return hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
+
+def apply_accepted_appearance(src):
+    """Rehearse pinned Rev 06 in disposable A2 source; never execute preview script."""
+    tree = ast.parse(APPEARANCE_CANDIDATE.read_text(encoding="utf-8"))
+    literals = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            if node.targets[0].id in ("PREVIEW_CONTRACT", "PATCHES"):
+                literals[node.targets[0].id] = ast.literal_eval(node.value)
+    contract = literals["PREVIEW_CONTRACT"]
+    patches = literals["PATCHES"]
+    if contract["preview_sha256"] != "d1b45b85f73494b036fd297c5b51a237c70ea4ca16eb33e97537f77acfefc97b":
+        raise ValueError("Unapproved appearance candidate; refuse A2 rehearsal")
+    expected = {
+        "gallery/src/styles/28-unified-headers-and-history-frame.css",
+        "gallery/src/js/19h-bootstrap.js",
+    }
+    if set(patches) != expected or set(contract["base_source_blobs"]) != expected:
+        raise ValueError("Unexpected appearance patch paths")
+    for path in sorted(expected):
+        target = src / path.removeprefix("gallery/src/")
+        original = target.read_bytes()
+        if git_blob(original) != contract["base_source_blobs"][path]:
+            raise ValueError("Canonical source drift before appearance rehearsal: " + path)
+        changed = original + patches[path].encode("utf-8")
+        if git_blob(changed) != contract["source_blobs"][path]:
+            raise ValueError("Accepted appearance patch digest mismatch: " + path)
+        target.write_bytes(changed)
+
 
 def exact_replace(text, before, after):
     if text.count(before) != 1:
@@ -28,7 +63,7 @@ def replace_file(src, rel, transformer):
         raise ValueError("Gallery live-data adaptation produced no change")
     file.write_text(new, encoding="utf-8")
 
-def prepare_source(src):
+def prepare_source(src, appearance_preview=False):
     # The canonical design preview deliberately contains fictional records.
     # All replacements happen only in a freshly copied temporary source tree.
     def empty_demo(old):
@@ -88,6 +123,11 @@ function sourceCatalogueEmptyMarkup(){
         return safe + old[end:]
     replace_file(src, "js/17a-sources.js", no_discovery)
 
+    # Preview-only A2 rehearsal: exact accepted appearance before the native overlay.
+    # The default native build remains unchanged until native Light backing is verified.
+    if appearance_preview:
+        apply_accepted_appearance(src)
+
     # Reuse the canonical script fragment order; append the developer-only
     # renderer adapter to the LAST isolated source fragment before assembly.
     adapter = (SCRIPT / "live-adapter.js").read_text(encoding="utf-8")
@@ -96,14 +136,14 @@ function sourceCatalogueEmptyMarkup(){
     replace_file(src, "styles/28-unified-headers-and-history-frame.css",
                  lambda old: old + "\n" + css + "\n")
 
-def build(output, mode):
+def build(output, mode, appearance_preview=False):
     spec = importlib.util.spec_from_file_location("gallery_source_builder", BUILDER)
     builder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(builder)
     with tempfile.TemporaryDirectory(prefix="gallery-a2-source-") as work:
         source_copy = Path(work) / "src"
         shutil.copytree(GALLERY / "src", source_copy)
-        prepare_source(source_copy)
+        prepare_source(source_copy, appearance_preview=appearance_preview)
         builder.SOURCE_DIR = source_copy
         builder.TEMPLATE = source_copy / "Gallery.template.html"
         builder.MANIFEST = source_copy / "build-manifest.json"
@@ -120,13 +160,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--mode", choices=("development", "full"), default="full")
+    parser.add_argument("--appearance-preview", action="store_true", help="Disposable accepted Rev 06 appearance rehearsal; not a native release")
     args = parser.parse_args()
     output = args.output.resolve()
     # Do not let this disposable builder overwrite either canonical deliverable.
     if output in ((GALLERY / "Gallery-current.html").resolve(),
                   (GALLERY / "Gallery-development.html").resolve()):
         raise SystemExit("Refusing to overwrite the Gallery release or preview HTML")
-    build(output, args.mode)
+    build(output, args.mode, appearance_preview=args.appearance_preview)
 
 if __name__ == "__main__":
     main()
