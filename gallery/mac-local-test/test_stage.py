@@ -76,6 +76,15 @@ class GalleryLocalTestStage(unittest.TestCase):
                              "explicit-file-picker-single-video-prototype")
             self.assertIn("details.url !== 'gallery-local://selected/video'", host)
             self.assertIn("Open Local Video", (app / "standalone-mac/main.cjs").read_text())
+            # CI-only shutdown after successful packaged GUI assertions must
+            # revoke native window and read-only IPC before explicit exit.
+            # Never weaken existing smoke assertions or normal-user Quit.
+            self.assertIn("GALLERY_A2_SMOKE_NATIVE_CLEANUP_PASSED",
+                          (app / "standalone-mac/main.cjs").read_text())
+            self.assertIn("ipcMain.hasHandler('gallery:standalone:snapshot:v1')",
+                          (app / "standalone-mac/main.cjs").read_text())
+            self.assertIn("process.exit(smokeExitCode)",
+                          (app / "standalone-mac/main.cjs").read_text())
             html = app / "standalone-mac/Gallery-A2-Test.html"
             self.assertEqual(proof["renderer_html_sha256"], module.sha256(html))
             self.assertIn(b"const demo=[];", html.read_bytes())

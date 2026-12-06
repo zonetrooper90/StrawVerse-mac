@@ -207,6 +207,26 @@ def install_local_player_stage(app: Path):
         "    partition:'gallery-standalone-a2-temporary'});\n"
         "  if(process.env.GALLERY_A2_PACKAGED_SMOKE_RESULT)\n"
         "   console.log('GALLERY_A2_LOCAL_PROTOCOL_INSTALL_OK');")
+    # The full native GUI regression already writes its exact verified JSON
+    # before finish(). In this temporary CI-only main, explicitly destroy the
+    # window, revoke the existing read-only IPC and exit the Node process.
+    # macOS Electron's app.exit alone left a live process after PASS, which
+    # stranded the runner. Normal user launch and app Quit stay unchanged.
+    text = replace_exact(text,
+        "    app.exit(ok ? 0 : 1);",
+        "    const smokeExitCode=ok?0:1;\n"
+        "    process.exitCode=smokeExitCode;\n"
+        "    try{if(host?.win && !host.win.isDestroyed())host.win.destroy();}\n"
+        "    catch(error){console.error('GALLERY_A2_SMOKE_CLOSE_ERROR',error);process.exit(1);}\n"
+        "    setImmediate(()=>{\n"
+        "      if((host?.win && !host.win.isDestroyed()) ||\n"
+        "         require('electron').ipcMain.hasHandler('gallery:standalone:snapshot:v1')){\n"
+        "        console.error('GALLERY_A2_SMOKE_NATIVE_CLEANUP_INCOMPLETE');\n"
+        "        process.exit(1);\n"
+        "      }\n"
+        "      console.log('GALLERY_A2_SMOKE_NATIVE_CLEANUP_PASSED');\n"
+        "      process.exit(smokeExitCode);\n"
+        "    });")
     main.write_text(text, encoding="utf-8")
 
     host = app / "standalone-mac/host.cjs"

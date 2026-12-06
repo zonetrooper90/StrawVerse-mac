@@ -158,3 +158,8 @@ Exact source-only request [`1a76e703aa3dff3b24b206c498367ec42933f2fb`](https://g
 ## 2026-12-07 — A2 exact-commit workflow trigger synchronization requested
 
 User explicitly approved repairing the packaging stall from missing exact-commit Electron verification. The pending atomic change adds reciprocal A2 workflow path triggers so a package workflow edit runs both the standalone Electron and temporary DMG workflows on the same commit, rather than leaving the package gate waiting indefinitely. Older package gate run `47710668093` must complete before pushing to avoid overlap. Preserve canonical sources/build/checkpoint, all native and original release gates; verify new workflows and use no retroactive or blind reruns.
+
+
+## 2026-12-07 — Confirmed native GUI smoke PASS but hanging process after success
+
+Exact synchronized workflow `57d5eadc` passed real standalone Mac Electron `47717903752` and integrity `47717903728`; package `47717903781` got through signed DMG and native packaged GUI test. Actual result JSON `ok:true`, `PACKAGED_A2_EMPTY_GALLERY_RELOAD_AND_IPC_PASSED`, but `app.exit()` did not terminate the packaged process; externally bounded CI correctly failed after 125 seconds. Approved in-scope fix is staged CI-only native window/IPC cleanup and explicit process shutdown after all unchanged GUI assertions, not a feature or release. New exact-commit package and standalone checks required, no reruns of old failed jobs.
