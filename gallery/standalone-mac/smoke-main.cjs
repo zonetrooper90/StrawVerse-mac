@@ -35,7 +35,7 @@ function finish(ok,message,evidence={}){
 process.on('uncaughtException',e=>finish(false,'UNCAUGHT '+e.message));
 process.on('unhandledRejection',e=>finish(false,'REJECTION '+String(e)));
 function buildUi(){
- execFileSync('python3',[path.join(__dirname,'build-ui.py'),'--output',uiFile,'--mode','development'],{
+ execFileSync('python3',[path.join(__dirname,'build-ui.py'),'--output',uiFile,'--mode','development','--appearance-preview'],{
   cwd:path.join(__dirname,'..','..'),timeout:60000,encoding:'utf8',
  });
 }
@@ -97,6 +97,42 @@ async function run(){
  assert.equal(initial.sandboxed,true);
  assert.deepEqual(initial.bridgeKeys,['readSnapshot']);
  assert.equal(initial.fictional,false);
+ // Exact pinned Rev 06 appearance is deliberately exercised in REAL Electron,
+ // not just a generated HTML file. The packaged A2 release path is unchanged.
+ const appearanceProbe=()=>host.win.webContents.executeJavaScript(`(() => ({
+  preview:document.body.dataset.galleryPreview,
+  mode:document.body.dataset.galleryMode,
+  tint:document.body.dataset.galleryTint,
+  headerHeight:document.querySelector('.top').getBoundingClientRect().height,
+  settingsAvailable:typeof showSettings==='function',
+  bg:getComputedStyle(document.body).getPropertyValue('--bg').trim(),
+ }))()`);
+ const appearanceInitial=await appearanceProbe();
+ assert.equal(appearanceInitial.preview,'on','real native renderer has pinned Rev 06');
+ assert.equal(appearanceInitial.mode,'dark','native initial appearance defaults to Dark');
+ assert.equal(appearanceInitial.tint,'mint','native initial tint defaults to Mint');
+ assert(appearanceInitial.settingsAvailable,'native appearance Settings function retained');
+ assert(Math.abs(appearanceInitial.headerHeight-70)<1,'native header geometry retained by appearance');
+ await host.win.webContents.executeJavaScript(`(() => {
+  document.getElementById('settings').click();
+  const light=document.querySelector('[data-gallery-mode="light"]');
+  const rose=document.querySelector('[data-gallery-tint="rose"]');
+  if(!light||!rose)throw Error('Native appearance choices absent');
+  light.click();rose.click();
+ })()`);
+ const appearanceLight=await appearanceProbe();
+ assert.equal(appearanceLight.mode,'light','real native Light mode selection');
+ assert.equal(appearanceLight.tint,'rose','real native Rose tint selection');
+ assert.notEqual(appearanceLight.bg,appearanceInitial.bg,'native Light tint must change canvas token');
+ assert(Math.abs(appearanceLight.headerHeight-70)<1,'Light mode preserves native header geometry');
+ await host.win.webContents.executeJavaScript(`(() => {
+  document.querySelector('[data-gallery-mode="dark"]').click();
+  document.querySelector('[data-gallery-tint="mint"]').click();
+  document.getElementById('settings').click();
+ })()`);
+ const appearanceRestored=await appearanceProbe();
+ assert.equal(appearanceRestored.mode,'dark','Dark restored before existing smoke');
+ assert.equal(appearanceRestored.tint,'mint','Mint restored before existing smoke');
 
  // Hosted Mac screens may constrain the requested 1260px window below
  // the approved 1100px responsive cutoff. Assert against the ACTUAL viewport
