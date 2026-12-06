@@ -14,6 +14,8 @@ on:
       - '!gallery/mac-local-test/*.md'
       - '!gallery/mac-local-test/**/*.md'
       - '.github/workflows/gallery-a2-local-package.yml'
+      # Coupled exact-commit gating: changes to either A2 workflow trigger both.
+      - '.github/workflows/gallery-standalone-mac.yml'
 
 permissions:
   contents: read

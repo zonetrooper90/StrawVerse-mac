@@ -13,6 +13,8 @@ on:
       - '!gallery/mac-local-test/*.md'
       - '!gallery/mac-local-test/**/*.md'
       - '.github/workflows/gallery-standalone-mac.yml'
+      # Package CI requires Electron proof on THIS exact commit.
+      - '.github/workflows/gallery-a2-local-package.yml'
   workflow_dispatch:
 
 permissions:
