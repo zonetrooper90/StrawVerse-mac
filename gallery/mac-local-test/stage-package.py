@@ -171,7 +171,13 @@ def install_local_player_stage(app: Path):
         "const { app, Menu, dialog } = require('electron');\n"
         "const localPlayback = require('./local-playback.cjs');\n"
         "localPlayback.setupScheme(require('electron'));")
-    text = replace_exact(text, "let host;\n", "let host;\nlet localPlayer;\n")
+    text = replace_exact(text, "let host;\n",
+        "let host;\nlet localPlayer;\n"
+        "// Diagnostic-only fail-fast watchdog; no changes to user launches.\n"
+        "if(process.env.GALLERY_A2_PACKAGED_SMOKE_RESULT){\n"
+        " setTimeout(()=>{console.error('GALLERY_A2_PACKAGED_STARTUP_TIMEOUT');\n"
+        "  app.exit(1);},105000).unref();\n"
+        "}")
     text = replace_exact(text,
         "  // Attach before the host's microtask-scheduled first load completes.",
         "  localPlayer=localPlayback.install({electron:require('electron'),win:host.win,\n"
@@ -186,6 +192,21 @@ def install_local_player_stage(app: Path):
         "            'This file could not be opened safely. Try another local video.');\n"
         "        }) },\n"
         "      { label: 'Reload Embedded Interface', accelerator: 'CmdOrCtrl+R', click: reload },")
+    text = replace_exact(text,
+        "  showStartupError(error);\n  app.quit();\n",
+        "  if(process.env.GALLERY_A2_PACKAGED_SMOKE_RESULT){\n"
+        "   console.error('GALLERY_A2_PACKAGED_STARTUP_ERROR',error.stack||error);\n"
+        "   app.exit(1);\n"
+        "  }else{showStartupError(error);app.quit();}\n")
+    text = replace_exact(text,
+        "  localPlayer=localPlayback.install({electron:require('electron'),win:host.win,\n"
+        "    partition:'gallery-standalone-a2-temporary'});",
+        "  if(process.env.GALLERY_A2_PACKAGED_SMOKE_RESULT)\n"
+        "   console.log('GALLERY_A2_LOCAL_PROTOCOL_INSTALL_START');\n"
+        "  localPlayer=localPlayback.install({electron:require('electron'),win:host.win,\n"
+        "    partition:'gallery-standalone-a2-temporary'});\n"
+        "  if(process.env.GALLERY_A2_PACKAGED_SMOKE_RESULT)\n"
+        "   console.log('GALLERY_A2_LOCAL_PROTOCOL_INSTALL_OK');")
     main.write_text(text, encoding="utf-8")
 
     host = app / "standalone-mac/host.cjs"
