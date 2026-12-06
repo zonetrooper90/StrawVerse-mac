@@ -163,3 +163,8 @@ User explicitly approved repairing the packaging stall from missing exact-commit
 ## 2026-12-07 — Confirmed native GUI smoke PASS but hanging process after success
 
 Exact synchronized workflow `57d5eadc` passed real standalone Mac Electron `47717903752` and integrity `47717903728`; package `47717903781` got through signed DMG and native packaged GUI test. Actual result JSON `ok:true`, `PACKAGED_A2_EMPTY_GALLERY_RELOAD_AND_IPC_PASSED`, but `app.exit()` did not terminate the packaged process; externally bounded CI correctly failed after 125 seconds. Approved in-scope fix is staged CI-only native window/IPC cleanup and explicit process shutdown after all unchanged GUI assertions, not a feature or release. New exact-commit package and standalone checks required, no reruns of old failed jobs.
+
+
+## 2026-12-07 — A2 local-media protocol lifecycle hypothesis, pending independent proof
+
+The staged CI-only native window-destroy experiment `d3136e73` did not terminate the app despite all packaged GUI assertions passing; Mac package run `47718572797`, job `146301088479`, hit the 125s external watchdog. Restore original packaged smoke exit instead of forcing process termination. Narrow source diagnosis: register the restricted `gallery-local` file protocol handler only after the native video picker grants a valid local file, never during startup/empty library smoke. Exact-commit integrity, real macOS Electron and packaged DMG GUI proof are still required before presenting a downloadable prototype.

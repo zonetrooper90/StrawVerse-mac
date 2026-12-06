@@ -76,15 +76,12 @@ class GalleryLocalTestStage(unittest.TestCase):
                              "explicit-file-picker-single-video-prototype")
             self.assertIn("details.url !== 'gallery-local://selected/video'", host)
             self.assertIn("Open Local Video", (app / "standalone-mac/main.cjs").read_text())
-            # CI-only shutdown after successful packaged GUI assertions must
-            # revoke native window and read-only IPC before explicit exit.
-            # Never weaken existing smoke assertions or normal-user Quit.
-            self.assertIn("GALLERY_A2_SMOKE_NATIVE_CLEANUP_PASSED",
-                          (app / "standalone-mac/main.cjs").read_text())
-            self.assertIn("ipcMain.hasHandler('gallery:standalone:snapshot:v1')",
-                          (app / "standalone-mac/main.cjs").read_text())
-            self.assertIn("process.exit(smokeExitCode)",
-                          (app / "standalone-mac/main.cjs").read_text())
+            # The normal packaged smoke keeps its original real-GUI assertions
+            # and Electron exit. Do not mask shutdown regressions with process.exit.
+            self.assertNotIn("process.exit(smokeExitCode)",
+                             (app / "standalone-mac/main.cjs").read_text())
+            self.assertIn("if(!protocolInstalled){custom.handle('gallery-local',onRequest)",
+                          module_text)
             html = app / "standalone-mac/Gallery-A2-Test.html"
             self.assertEqual(proof["renderer_html_sha256"], module.sha256(html))
             self.assertIn(b"const demo=[];", html.read_bytes())
@@ -152,7 +149,7 @@ win.webContents.executeJavaScript=async text=>{code=text};
  assert.deepEqual(registered.map(x=>x.scheme),['gallery-local']);
  assert.equal(registered[0].privileges.secure,true);
  const session=media.install({electron,win,partition:'gallery-standalone-a2-temporary'});
- assert.equal((await handler(new Request(media.VIDEO_URL))).status,404);
+ assert.equal(handler,undefined,'no handler may be active before user selection');
  assert.equal(await session.choose(),true);
  assert(code.includes('galleryOpenLocalVideo('));
  assert(!code.includes(picked),'absolute file path must not enter renderer');
