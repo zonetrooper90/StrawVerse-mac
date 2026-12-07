@@ -173,3 +173,8 @@ The staged CI-only native window-destroy experiment `d3136e73` did not terminate
 ## 2026-12-07 — A2 hosted smoke still blocks after PASS; candidate CI-only termination
 
 Lazy media protocol activation `c90a3c20` passed Mac Electron `47719316225` and integrity `47719316266`; native package `47719316317` validated GUI and wrote `ok:true` smoke result but was externally timed out in job `146303547290`. The previous attempted `host.win.destroy()` also hung. Next is scoped CI-only `process.exit` immediately after synchronous proof JSON is written, avoiding the native-close API just for hosted smoke; original user Quit and all GUI assertions stay unchanged. Real app quit and actual local playback remain unverified. No artifact yet.
+
+
+## 2026-12-07 — A2 package shutdown remains blocked; stop blind retries
+
+Latest HEAD app candidate `6eae6042`; integrity `47719989874` and Mac standalone `47719989799` PASS; signed native package `47719989842` attempt 1 browser-proof transient GitHub HTTP 502, eligible failed-jobs retry attempt 2 passed exact gate but packaged GUI job `146306032952` timed out after 125 seconds. The actual packaged GUI emitted `ok:true` plus `PACKAGED_A2_EMPTY_GALLERY_RELOAD_AND_IPC_PASSED`, then did not exit even with staged smoke-only `process.exit`. Earlier `app.exit`, forced window destroy and lazy protocol-handler alternatives also failed. No package artifact. Reciprocal exact-commit workflow triggers **are fixed and proven**; remaining defect is packaged Electron process lifecycle. Do not retry until read-only baseline comparison against `b840be4e` and focused root-cause analysis; preserve all original checks and original source/full/light/checkpoint. Physical Mac local-video playback remains untested.
