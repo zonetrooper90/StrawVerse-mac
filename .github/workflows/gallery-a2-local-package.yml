@@ -159,35 +159,85 @@ jobs:
           # it. Preserve all original packaged GUI assertions below.
           export GALLERY_A2_PACKAGED_EXE="$EXE"
           python3 - <<'PY'
-          import os, pathlib, signal, subprocess, sys
+          import json, os, pathlib, signal, subprocess, sys, time
           executable = os.environ["GALLERY_A2_PACKAGED_EXE"]
           logfile = pathlib.Path(os.environ["RUNNER_TEMP"]) / "gallery-a2-packaged-launch.log"
+          smoke_result = pathlib.Path(os.environ["GALLERY_A2_PACKAGED_SMOKE_RESULT"])
           timeout_seconds = 125
           timed_out = False
+          verified_but_stuck = False
           code = None
+
+          def snapshot_stall(pid):
+              """Diagnostic only. Preserve the full original GUI proof and exit gate."""
+              print(f"GALLERY_A2_STUCK_NATIVE_PID={pid}", file=sys.stderr, flush=True)
+              # Capture native process state rather than retrying an unchanged
+              # deterministic failure. Never print environment or personal DB.
+              for command in (
+                  ["ps", "-p", str(pid), "-o", "pid=,ppid=,stat=,etime=,comm="],
+                  ["sample", str(pid), "1", "-mayDie"],
+              ):
+                  try:
+                      proc = subprocess.run(command, capture_output=True, text=True,
+                                            timeout=8, check=False)
+                      output = (proc.stdout + proc.stderr)[-14500:]
+                      print(f"DIAGNOSTIC_COMMAND={command[0]} rc={proc.returncode}",
+                            file=sys.stderr)
+                      print(output or "(no diagnostic output)", file=sys.stderr)
+                  except (subprocess.TimeoutExpired, OSError) as exc:
+                      print(f"DIAGNOSTIC_UNAVAILABLE_{command[0]}={type(exc).__name__}",
+                            file=sys.stderr)
+
           with logfile.open("wb") as stream:
               process = subprocess.Popen([executable], stdout=stream, stderr=subprocess.STDOUT,
                                          start_new_session=True, close_fds=True)
+              start = time.monotonic()
+              proof_observed_at = None
               try:
-                  code = process.wait(timeout=timeout_seconds)
-              except subprocess.TimeoutExpired:
-                  timed_out = True
-                  # Terminate the entire child process group, not just the
-                  # Electron parent, so renderer/helpers cannot strand CI.
-                  try:
-                      os.killpg(process.pid, signal.SIGTERM)
-                  except ProcessLookupError:
-                      pass
-                  try:
-                      process.wait(timeout=5)
-                  except subprocess.TimeoutExpired:
+                  while time.monotonic() - start < timeout_seconds:
+                      code = process.poll()
+                      if code is not None:
+                          break
+                      if proof_observed_at is None and smoke_result.exists():
+                          try:
+                              proof = json.loads(smoke_result.read_text())
+                              # Only an exact positive result can trigger the
+                              # earlier diagnostic. Normal errors retain 125s cap.
+                              if (proof.get("ok") is True and
+                                  proof.get("message") ==
+                                  "PACKAGED_A2_EMPTY_GALLERY_RELOAD_AND_IPC_PASSED"):
+                                  proof_observed_at = time.monotonic()
+                          except (OSError, ValueError):
+                              pass
+                      if (proof_observed_at is not None and
+                          time.monotonic() - proof_observed_at >= 12):
+                          verified_but_stuck = True
+                          print("GALLERY_A2_GUI_PROOF_WRITTEN_PROCESS_NOT_EXITED",
+                                file=sys.stderr, flush=True)
+                          snapshot_stall(process.pid)
+                          break
+                      time.sleep(0.25)
+                  if code is None and not verified_but_stuck:
+                      timed_out = True
+              finally:
+                  if process.poll() is None and (timed_out or verified_but_stuck):
+                      # Never allow the live native process to strand CI.
                       try:
-                          os.killpg(process.pid, signal.SIGKILL)
+                          os.killpg(process.pid, signal.SIGTERM)
                       except ProcessLookupError:
                           pass
-                      process.wait(timeout=5)
-          if timed_out or code != 0:
-              print(f"PACKAGED_MAC_GUI_{'EXTERNAL_TIMEOUT' if timed_out else 'EXIT_FAILURE'} "
+                      try:
+                          process.wait(timeout=5)
+                      except subprocess.TimeoutExpired:
+                          try:
+                              os.killpg(process.pid, signal.SIGKILL)
+                          except ProcessLookupError:
+                              pass
+                          process.wait(timeout=5)
+          if verified_but_stuck or timed_out or code != 0:
+              status = ('PROOF_WITH_STUCK_PROCESS' if verified_but_stuck else
+                        'EXTERNAL_TIMEOUT' if timed_out else 'EXIT_FAILURE')
+              print(f"PACKAGED_MAC_GUI_{status} "
                     f"exit={code} limit={timeout_seconds}s", file=sys.stderr)
               print("START_PACKAGED_MAC_GUI_DIAGNOSTIC", file=sys.stderr)
               # CI-only aggregate errors; never print user database rows,
