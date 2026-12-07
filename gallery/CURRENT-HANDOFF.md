@@ -168,3 +168,8 @@ Exact synchronized workflow `57d5eadc` passed real standalone Mac Electron `4771
 ## 2026-12-07 — A2 local-media protocol lifecycle hypothesis, pending independent proof
 
 The staged CI-only native window-destroy experiment `d3136e73` did not terminate the app despite all packaged GUI assertions passing; Mac package run `47718572797`, job `146301088479`, hit the 125s external watchdog. Restore original packaged smoke exit instead of forcing process termination. Narrow source diagnosis: register the restricted `gallery-local` file protocol handler only after the native video picker grants a valid local file, never during startup/empty library smoke. Exact-commit integrity, real macOS Electron and packaged DMG GUI proof are still required before presenting a downloadable prototype.
+
+
+## 2026-12-07 — A2 hosted smoke still blocks after PASS; candidate CI-only termination
+
+Lazy media protocol activation `c90a3c20` passed Mac Electron `47719316225` and integrity `47719316266`; native package `47719316317` validated GUI and wrote `ok:true` smoke result but was externally timed out in job `146303547290`. The previous attempted `host.win.destroy()` also hung. Next is scoped CI-only `process.exit` immediately after synchronous proof JSON is written, avoiding the native-close API just for hosted smoke; original user Quit and all GUI assertions stay unchanged. Real app quit and actual local playback remain unverified. No artifact yet.

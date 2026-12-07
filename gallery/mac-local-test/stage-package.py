@@ -207,6 +207,16 @@ def install_local_player_stage(app: Path):
         "    partition:'gallery-standalone-a2-temporary'});\n"
         "  if(process.env.GALLERY_A2_PACKAGED_SMOKE_RESULT)\n"
         "   console.log('GALLERY_A2_LOCAL_PROTOCOL_INSTALL_OK');")
+    # The original packaged GUI assertions write and validate their exact
+    # result JSON. On hosted macOS the Electron app.exit()/window destroy()
+    # path remains blocked after a passing smoke. The standalone TEST process
+    # must exit directly after writing result; normal user Quit is unchanged.
+    # This is inside runPackagedSmoke.finish(), only called under the
+    # explicit packaged-CI smoke environment flag.
+    text = replace_exact(text, "    app.exit(ok ? 0 : 1);",
+        "    // Packaged GUI smoke only: all assertions and JSON are already written.\n"
+        "    // Do not call native window close, which hangs in hosted CI.\n"
+        "    process.exit(ok ? 0 : 1);")
     main.write_text(text, encoding="utf-8")
 
     host = app / "standalone-mac/host.cjs"

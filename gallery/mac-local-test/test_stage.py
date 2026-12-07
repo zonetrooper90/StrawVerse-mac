@@ -82,6 +82,10 @@ class GalleryLocalTestStage(unittest.TestCase):
                              (app / "standalone-mac/main.cjs").read_text())
             self.assertIn("if(!protocolInstalled){custom.handle('gallery-local',onRequest)",
                           module_text)
+            self.assertIn("process.exit(ok ? 0 : 1)",
+                          (app / "standalone-mac/main.cjs").read_text())
+            self.assertIn("app.exit(ok ? 0 : 1)", (HERE / "main.cjs").read_text())
+            self.assertNotIn("process.exit(ok ? 0 : 1)", (HERE / "main.cjs").read_text())
             html = app / "standalone-mac/Gallery-A2-Test.html"
             self.assertEqual(proof["renderer_html_sha256"], module.sha256(html))
             self.assertIn(b"const demo=[];", html.read_bytes())
