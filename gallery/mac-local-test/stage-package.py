@@ -169,7 +169,15 @@ def install_local_player_stage(app: Path):
     text = main.read_text(encoding="utf-8")
     text = replace_exact(text, "const { app, Menu, dialog } = require('electron');",
         "const { app, Menu, dialog } = require('electron');\n"
-        "const localPlayback = require('./local-playback.cjs');\n"
+        "const localPlayback = require('./local-playback.cjs');")
+    text = replace_exact(text, "app.enableSandbox();",
+        "app.enableSandbox();\n"
+        "// A2 packaged profile must exist BEFORE privileged scheme/session startup.\n"
+        "// Otherwise Electron initializes native caches under the default\n"
+        "// Application Support directory instead of isolated Gallery userData.\n"
+        "const galleryEarlyUserData = path.join(app.getPath('appData'), DATA_FOLDER);\n"
+        "fs.mkdirSync(galleryEarlyUserData, {recursive:true});\n"
+        "app.setPath('userData', galleryEarlyUserData);\n"
         "localPlayback.setupScheme(require('electron'));")
     text = replace_exact(text, "let host;\n",
         "let host;\nlet localPlayer;\n"

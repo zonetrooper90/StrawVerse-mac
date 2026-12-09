@@ -76,6 +76,19 @@ class GalleryLocalTestStage(unittest.TestCase):
                              "explicit-file-picker-single-video-prototype")
             self.assertIn("details.url !== 'gallery-local://selected/video'", host)
             self.assertIn("Open Local Video", (app / "standalone-mac/main.cjs").read_text())
+            staged_main = (app / "standalone-mac/main.cjs").read_text()
+            # Native profile/cache setup must precede protocol registration
+            # and Electron ready; keep the directory strictly Gallery-owned.
+            self.assertIn("fs.mkdirSync(galleryEarlyUserData, {recursive:true})", staged_main)
+            self.assertIn("app.setPath('userData', galleryEarlyUserData)", staged_main)
+            self.assertIn("localPlayback.setupScheme(require('electron'))", staged_main)
+            self.assertLess(staged_main.index("fs.mkdirSync(galleryEarlyUserData"),
+                            staged_main.index("app.setPath('userData', galleryEarlyUserData)"))
+            self.assertLess(staged_main.index("app.setPath('userData', galleryEarlyUserData)"),
+                            staged_main.index("localPlayback.setupScheme(require('electron'))"))
+            self.assertLess(staged_main.index("localPlayback.setupScheme(require('electron'))"),
+                            staged_main.index("app.whenReady().then"))
+            self.assertIn("path.join(app.getPath('appData'), DATA_FOLDER)", staged_main)
             # The normal packaged smoke keeps its original real-GUI assertions
             # and Electron exit. Do not mask shutdown regressions with process.exit.
             self.assertNotIn("process.exit(smokeExitCode)",
