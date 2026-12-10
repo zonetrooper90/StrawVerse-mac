@@ -150,13 +150,13 @@ const assert=require('node:assert/strict');
 const {EventEmitter}=require('node:events');
 const media=require(process.argv[1]);
 const picked=process.argv[2];
-let handler,registered,code;
+let handler,registered,code,sessionCreationCount=0;
 const electron={
  protocol:{registerSchemesAsPrivileged:x=>{registered=x}},
- session:{fromPartition:()=>({protocol:{
+ session:{fromPartition:()=>{sessionCreationCount++;return {protocol:{
   handle:(scheme,fn)=>{assert.equal(scheme,'gallery-local');handler=fn;},
   unhandle:scheme=>assert.equal(scheme,'gallery-local')
- }})},
+ }};}},
  dialog:{showOpenDialog:async()=>({canceled:false,filePaths:[picked]})}
 };
 const win=new EventEmitter();win.webContents=new EventEmitter();
@@ -167,7 +167,9 @@ win.webContents.executeJavaScript=async text=>{code=text};
  assert.equal(registered[0].privileges.secure,true);
  const session=media.install({electron,win,partition:'gallery-standalone-a2-temporary'});
  assert.equal(handler,undefined,'no handler may be active before user selection');
+ assert.equal(sessionCreationCount,0,'no Electron media session before file selection');
  assert.equal(await session.choose(),true);
+ assert.equal(sessionCreationCount,1,'only selected media creates the session');
  assert(code.includes('galleryOpenLocalVideo('));
  assert(!code.includes(picked),'absolute file path must not enter renderer');
  const res=await handler(new Request(media.VIDEO_URL,{
@@ -180,6 +182,7 @@ win.webContents.executeJavaScript=async text=>{code=text};
  assert.equal((await handler(new Request(media.VIDEO_URL,{
   headers:{range:'bytes=20-30'}}))).status,416);
  win.emit('closed');
+ assert.equal(sessionCreationCount,1);
  assert.equal((await handler(new Request(media.VIDEO_URL))).status,404);
 })().catch(err=>{console.error(err);process.exitCode=1;});
 """
