@@ -93,8 +93,11 @@ class GalleryLocalTestStage(unittest.TestCase):
             # and Electron exit. Do not mask shutdown regressions with process.exit.
             self.assertNotIn("process.exit(smokeExitCode)",
                              (app / "standalone-mac/main.cjs").read_text())
-            self.assertIn("if(!protocolInstalled){custom.handle('gallery-local',onRequest)",
-                          module_text)
+            self.assertIn("if(!protocolInstalled){", module_text)
+            self.assertIn("custom=electron.session.fromPartition(partition).protocol;", module_text)
+            self.assertIn("custom.handle('gallery-local',onRequest);protocolInstalled=true;", module_text)
+            self.assertLess(module_text.index("if(!protocolInstalled){"),
+                            module_text.index("custom=electron.session.fromPartition(partition).protocol;"))
             self.assertIn("process.exit(ok ? 0 : 1)",
                           (app / "standalone-mac/main.cjs").read_text())
             self.assertIn("app.exit(ok ? 0 : 1)", (HERE / "main.cjs").read_text())
