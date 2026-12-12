@@ -171,8 +171,19 @@ win.webContents.executeJavaScript=async text=>{code=text};
  const session=media.install({electron,win,partition:'gallery-standalone-a2-temporary'});
  assert.equal(handler,undefined,'no handler may be active before user selection');
  assert.equal(sessionCreationCount,0,'no Electron media session before file selection');
+ assert.equal(win.listenerCount('closed'),0,'no native media listener during empty-library startup');
+ assert.equal(win.webContents.listenerCount('did-finish-load'),0,'no load injection during startup');
+ const activePicker=electron.dialog.showOpenDialog;
+ electron.dialog.showOpenDialog=async()=>({canceled:true,filePaths:[]});
+ assert.equal(await session.choose(),false,'canceling picker must be inert');
+ assert.equal(sessionCreationCount,0,'cancel may not start media session');
+ assert.equal(win.listenerCount('closed'),0,'cancel may not install native window listener');
+ assert.equal(win.webContents.listenerCount('did-finish-load'),0,'cancel may not install navigation listener');
+ electron.dialog.showOpenDialog=activePicker;
  assert.equal(await session.choose(),true);
  assert.equal(sessionCreationCount,1,'only selected media creates the session');
+ assert.equal(win.listenerCount('closed'),1,'valid selection registers window teardown');
+ assert.equal(win.webContents.listenerCount('did-finish-load'),1,'valid selection enables reload player injection');
  assert(code.includes('galleryOpenLocalVideo('));
  assert(!code.includes(picked),'absolute file path must not enter renderer');
  const res=await handler(new Request(media.VIDEO_URL,{
@@ -185,6 +196,8 @@ win.webContents.executeJavaScript=async text=>{code=text};
  assert.equal((await handler(new Request(media.VIDEO_URL,{
   headers:{range:'bytes=20-30'}}))).status,416);
  win.emit('closed');
+ assert.equal(win.listenerCount('closed'),0,'teardown removes window listener');
+ assert.equal(win.webContents.listenerCount('did-finish-load'),0,'teardown removes reload injection');
  assert.equal(sessionCreationCount,1);
  assert.equal((await handler(new Request(media.VIDEO_URL))).status,404);
 })().catch(err=>{console.error(err);process.exitCode=1;});
