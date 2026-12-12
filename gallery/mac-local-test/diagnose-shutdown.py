@@ -31,7 +31,7 @@ def main():
     run(["git", "worktree", "add", "--detach", str(checkout), BASELINE], cwd=repo)
     results = {}
     try:
-        for variant in ("historical-baseline", "no-renderer-injection", "no-scheme-or-injection"):
+        for variant in ("historical-baseline", "original-exit", "original-exit-no-early-profile", "original-exit-no-media-install"):
             print(f"::group::Shutdown diagnostic {variant}", flush=True)
             root = temp / ("gallery-diagnostic-" + variant)
             root.mkdir()
@@ -41,13 +41,17 @@ def main():
                 run([sys.executable, str(source / "gallery/mac-local-test/stage-package.py"), "--out", str(stage)], cwd=source)
                 app = stage / "app"
                 if variant != "historical-baseline":
-                    replace_once(app / "standalone-mac/local-playback.cjs",
-                                 "win.webContents.on('did-finish-load',inject);",
-                                 "// Diagnostic only: no eager renderer injection.")
-                if variant == "no-scheme-or-injection":
-                    replace_once(app / "standalone-mac/main.cjs",
-                                 "localPlayback.setupScheme(require('electron'));",
-                                 "// Diagnostic only: no privileged scheme registration.")
+                    main_file = app / "standalone-mac/main.cjs"
+                    replace_once(main_file, "process.exit(ok ? 0 : 1);",
+                                 "app.exit(ok ? 0 : 1);")
+                if variant == "original-exit-no-early-profile":
+                    replace_once(main_file,
+                                 "const galleryEarlyUserData = path.join(app.getPath('appData'), DATA_FOLDER);\nfs.mkdirSync(galleryEarlyUserData, {recursive:true});\napp.setPath('userData', galleryEarlyUserData);",
+                                 "// Diagnostic only: original ready-time profile setup.")
+                if variant == "original-exit-no-media-install":
+                    replace_once(main_file,
+                                 "localPlayer=localPlayback.install({electron:require('electron'),win:host.win,\n    partition:'gallery-standalone-a2-temporary'});",
+                                 "localPlayer={choose:async()=>false};")
                 for file in (app / "standalone-mac").glob("*.cjs"):
                     run(["node", "--check", str(file)])
                 run(["npm", "install", "--no-audit", "--no-fund"], cwd=app)

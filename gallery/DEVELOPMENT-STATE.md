@@ -1971,3 +1971,8 @@ Initial exact-commit candidate 3e485cb25d5498ad402365b1c96addbc9e20ae37 passed i
 ## 2026-12-12 — Approved controlled shutdown comparison
 
 Exact run 48764353315 job 149913195068 reproduced positive GUI proof followed by stuck process; standalone and integrity passed. Deferred session lookup did not fix shutdown (host already uses same partition). On packaged GUI failure, run sequential signed diagnostic controls on the same Mac runner: pinned historical baseline b840be4e, current without eager renderer injection, current without injection or privileged scheme registration. Reuse unchanged GUI proof and supervisor; diagnostic variants are never uploaded and cannot turn the original failure into success. No canonical source, HTML, assets or checkpoint changes. Native results pending; no claim of root cause or fix.
+
+
+## 2026-12-12 — Final bounded Electron diagnostic cycle
+
+User approved recommendation to limit further Electron troubleshooting before evaluating Rune. Run 48953273599 job 150565867468: historical baseline exit 0, current and both disabled-injection/scheme controls exit 1 despite positive GUI proof. Integrity 48953273623 and standalone 48953273636 passed. Final comparison uses historical control and current staged variants restoring original app.exit, restoring original app.exit plus ready-time profile setup, and restoring original app.exit plus disabling media installation. No production changes; no diagnostic publication; original mandatory GUI and shutdown gate unchanged. If this cycle yields no actionable correction, pause Electron packaging and review Rune maturity and minimal local-video proof before any migration. No automatic retries or new architecture implementation authorized.
