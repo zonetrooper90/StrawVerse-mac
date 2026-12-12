@@ -77,7 +77,7 @@ jobs:
   native-mac-package:
     needs: [source-and-checkpoint, electron-verification-gate]
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v7.1.0
@@ -145,6 +145,7 @@ jobs:
           hdiutil detach -quiet "$MOUNT"
           trap - EXIT
       - name: Launch actual packaged Gallery GUI, check read-only snapshot and reload
+        id: packaged_gui
         shell: bash
         run: |
           set -euo pipefail
@@ -259,6 +260,12 @@ jobs:
           assert result["evidence"]["sameGalleryDatabaseBytes"] is True, result
           print("REAL_PACKAGED_MACOS_A2_RENDERER_AND_READ_ONLY_RELOAD_PASSED")
           PY
+      - name: Diagnose packaged shutdown with isolated native controls
+        if: ${{ failure() && steps.packaged_gui.outcome == 'failure' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 gallery/mac-local-test/diagnose-shutdown.py
       - name: Record exact signed DMG provenance and source isolation
         shell: bash
         run: |

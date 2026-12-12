@@ -1966,3 +1966,8 @@ User requested direct correction of persistent macOS packaged process hang. Exac
 ### 2026-12-10 preflight reconciliation
 
 Initial exact-commit candidate 3e485cb25d5498ad402365b1c96addbc9e20ae37 passed independent integrity 48569072869 and standalone source-and-ipc 149231792561, but DMG source-and-checkpoint job 149231793074 failed BEFORE Mac allocation because one older string assertion still required the pre-lazy handler one-line syntax. This was an outdated *test expectation* caused by the intentional source change, not a native regression. Correct only that test expectation to assert lazy session construction, actual handle registration and proper ordering; preserve existing positive/negative media tests. Do not retry failed deterministic job unchanged. Wait for older exact-commit workflows to finish before pushing correction, then require fresh exact-commit proof.
+
+
+## 2026-12-12 — Approved controlled shutdown comparison
+
+Exact run 48764353315 job 149913195068 reproduced positive GUI proof followed by stuck process; standalone and integrity passed. Deferred session lookup did not fix shutdown (host already uses same partition). On packaged GUI failure, run sequential signed diagnostic controls on the same Mac runner: pinned historical baseline b840be4e, current without eager renderer injection, current without injection or privileged scheme registration. Reuse unchanged GUI proof and supervisor; diagnostic variants are never uploaded and cannot turn the original failure into success. No canonical source, HTML, assets or checkpoint changes. Native results pending; no claim of root cause or fix.
