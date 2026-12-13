@@ -158,7 +158,7 @@ function lightNativeBacking(tint){
     main.write_text(src, encoding="utf-8")
 
 
-LOCAL_PLAYBACK_MODULE = "\n'use strict';\n// Isolated Gallery A2 local-file playback proof. No provider, network or disk mutation.\nconst fs=require('node:fs');\nconst path=require('node:path');\nconst {Readable}=require('node:stream');\nconst {pathToFileURL}=require('node:url');\nconst VIDEO_URL='gallery-local://selected/video';\nconst TYPES=Object.freeze({'.mp4':'video/mp4','.m4v':'video/mp4','.mov':'video/quicktime',\n '.webm':'video/webm','.ogv':'video/ogg'});\nfunction setupScheme(electron){\n electron.protocol.registerSchemesAsPrivileged([{scheme:'gallery-local',\n  privileges:{standard:true,secure:true,stream:true,supportFetchAPI:true,corsEnabled:true}}]);\n}\nfunction install({electron,win,partition}){\n // BrowserWindow.webContents cannot be read after the native window is destroyed.\n const contents=win.webContents;\n let selected=null;\n let protocolInstalled=false;\n // A default/isolated Electron session must not be constructed during startup.\n // Only create the local-media session after a valid user-selected video.\n let custom=null;\n const onRequest=async req=>{\n  if(process.env.GALLERY_A2_PACKAGED_SMOKE_RESULT)\n   console.log('GALLERY_A2_MEDIA_HANDLER_REACHED',JSON.stringify({\n    method:req.method,selected:Boolean(selected),hasRange:req.headers.has('range')}));\n  if(req.url!==VIDEO_URL||!selected||!['GET','HEAD'].includes(req.method))\n   return new Response('Not available',{status:404});\n  let stat;\n  try{stat=fs.statSync(selected.path);}\n  catch{return new Response('Unavailable',{status:404});}\n  if(!stat.isFile()||stat.size!==selected.size||stat.size<1)\n   return new Response('Changed media',{status:409});\n  const size=stat.size;\n  let start=0,end=size-1,status=200;\n  const range=req.headers.get('range');\n  if(range){\n   const match=/^bytes=(\\d*)-(\\d*)$/.exec(range);\n   if(!match||(!match[1]&&!match[2]))return new Response(null,{status:416,\n    headers:{'Content-Range':'bytes */'+size}});\n   if(!match[1]){\n    const suffix=Number(match[2]);if(!Number.isSafeInteger(suffix)||suffix<=0)\n     return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});\n    start=Math.max(0,size-suffix);\n   }else{\n    start=Number(match[1]);\n    if(!Number.isSafeInteger(start)||start>=size)\n     return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});\n    if(match[2]){\n     end=Number(match[2]);\n     if(!Number.isSafeInteger(end)||end<start)\n      return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});\n     end=Math.min(end,size-1);\n    }\n   }\n   status=206;\n  }\n  const headers={'Content-Type':selected.mime,'Accept-Ranges':'bytes',\n   'Content-Length':String(end-start+1),'Cache-Control':'no-store',\n   'X-Content-Type-Options':'nosniff','Access-Control-Allow-Origin':'*'};\n  if(status===206)headers['Content-Range']='bytes '+start+'-'+end+'/'+size;\n  // Native main-process file fetch avoids Electron's manual-Response video bug.\n  // Never send the validated local path into renderer JavaScript.\n  if(electron.net?.fetch){\n   const nativeResponse=await electron.net.fetch(pathToFileURL(selected.path).href,\n    {method:req.method,headers:range?{'Range':range}:{},\n     bypassCustomProtocolHandlers:true});\n   if(process.env.GALLERY_A2_PACKAGED_SMOKE_RESULT)\n    console.log('GALLERY_A2_NATIVE_MEDIA_FETCH',JSON.stringify({\n     status:nativeResponse.status,hasRange:Boolean(range),\n     contentType:nativeResponse.headers.get('content-type'),\n     contentRange:nativeResponse.headers.get('content-range')}));\n   // Preserve the native file response but expose it safely in anonymous\n   // CORS mode to the isolated trusted Gallery renderer.\n   const corsHeaders=new Headers(nativeResponse.headers);\n   corsHeaders.set('Access-Control-Allow-Origin','*');\n   return new Response(nativeResponse.body,{\n    status:nativeResponse.status,headers:corsHeaders});\n  }\n  // Existing Node-only response path retains bounded byte-range unit tests.\n  if(req.method==='HEAD')return new Response(null,{status,headers});\n  return new Response(Readable.toWeb(fs.createReadStream(selected.path,{start,end})),\n   {status,headers});\n };\n // No media handler until explicit file-picker authorization.\n const playerScript=String.raw`(()=>{\n if(window.galleryOpenLocalVideo)return;\n const css=document.createElement('style');css.textContent=\n '.gallery-local-player{position:fixed;inset:70px 0 0;background:var(--bg,#0a1014);'+\n 'z-index:1900;display:flex;flex-direction:column;padding:22px;gap:14px;'+\n 'color:var(--text,#eee)}'+\n '.gallery-local-player[hidden]{display:none!important}'+\n '.gallery-local-bar{display:flex;align-items:center;gap:16px;min-height:44px}'+\n '.gallery-local-bar button{background:var(--window,#202e34);color:inherit;'+\n 'border:1px solid var(--line,#58646a);border-radius:8px;padding:9px 16px;cursor:pointer}'+\n '.gallery-local-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+\n '.gallery-local-player video{width:100%;height:100%;min-height:0;object-fit:contain;'+\n 'background:#000;border-radius:8px}';\n document.head.append(css);\n const shell=document.createElement('section');shell.className='gallery-local-player';\n shell.hidden=true;shell.setAttribute('aria-label','Local video playback');\n const bar=document.createElement('div');bar.className='gallery-local-bar';\n const back=document.createElement('button');back.type='button';back.textContent='Back to Gallery';\n const name=document.createElement('strong');name.className='gallery-local-name';\n const video=document.createElement('video');video.controls=true;video.playsInline=true;\n video.crossOrigin='anonymous';video.preload='metadata';\n const message=document.createElement('span');message.setAttribute('role','status');\n message.textContent='Choose a local video from the View menu.';\n bar.append(back,name);shell.append(bar,video,message);document.body.append(shell);\n back.addEventListener('click',()=>{video.pause();video.removeAttribute('src');video.load();\n  shell.hidden=true;});\n video.addEventListener('error',()=>{\n  const code=video.error?.code;\n  message.textContent=code===2?'Local video could not be read.':\n   code===3?'Video decoding failed.':\n   code===4?'Unable to play this file (codec or local-media loading blocked).':\n   'Local video playback failed.';\n });\n window.galleryOpenLocalVideo=(url,title)=>{video.pause();video.src=url;\n  name.textContent=title;shell.hidden=false;message.textContent=\n  'Local file only · Playback progress is not saved yet.';video.load();};\n window.galleryLocalPlayerReady=true;\n})()`;\n const inject=()=>contents.executeJavaScript(playerScript).catch(()=>{});\n // Defer all native media listeners until explicit validated file selection.\n // Empty-library startup must not attach media hooks to a packaged Mac window.\n let uiInstalled=false;\n async function choose(){\n  const result=await electron.dialog.showOpenDialog(win,{\n   title:'Open a local video in Gallery',properties:['openFile'],\n   filters:[{name:'Video files',extensions:['mp4','m4v','mov','webm','ogv']}]\n  });\n  if(result.canceled||result.filePaths.length!==1)return false;\n  const file=fs.realpathSync(result.filePaths[0]);\n  const mime=TYPES[path.extname(file).toLowerCase()];\n  const stat=fs.statSync(file);\n  if(!mime||!stat.isFile()||stat.size<1||stat.size>32*1024**3)\n   throw new Error('UNSUPPORTED_OR_OVERSIZED_LOCAL_VIDEO');\n  selected={path:file,mime,size:stat.size};\n  if(!protocolInstalled){\n   custom=electron.session.fromPartition(partition).protocol;\n   custom.handle('gallery-local',onRequest);protocolInstalled=true;\n  }\n  if(!uiInstalled){\n   contents.on('did-finish-load',inject);\n   win.on('closed',close);\n   uiInstalled=true;\n  }\n  await inject();\n  await contents.executeJavaScript('window.galleryOpenLocalVideo('+\n   JSON.stringify(VIDEO_URL)+','+JSON.stringify(path.basename(file))+')');\n  return true;\n }\n function close(){selected=null;if(protocolInstalled){custom.unhandle('gallery-local');protocolInstalled=false;custom=null;}\n  if(uiInstalled){\n   contents.removeListener('did-finish-load',inject);\n   win.removeListener('closed',close);\n   uiInstalled=false;\n  }}\n return {choose,close};\n}\nmodule.exports={setupScheme,install,VIDEO_URL};\n"
+LOCAL_PLAYBACK_MODULE = (HERE / "local-playback.cjs").read_text(encoding="utf-8")
 
 
 def prefill_native_navigation(html: Path):
@@ -200,14 +200,14 @@ def install_local_player_stage(app: Path):
     """Build the first tightly scoped user-selected local-media prototype.
 
     Staged A2-only overlay: no edits to generated HTML or canonical source.
-    Only a user-picked video is served through a single registered local URL.
+    Only a user-picked video is served through a token-guarded loopback URL.
     """
-    # Narrowly allow the temporary native local media scheme in the
-    # disposable renderer. Canonical full and lightweight HTML stay untouched.
+    # Only loopback is allowed as a media source in disposable A2.
+    # No public network permission or canonical HTML change.
     html = app / "standalone-mac/Gallery-A2-Test.html"
     raw = html.read_text(encoding="utf-8")
     raw = replace_exact(raw, "media-src file: blob:; connect-src 'none'",
-                        "media-src file: blob: gallery-local:; connect-src 'none'")
+                        "media-src file: blob: http://127.0.0.1:*; connect-src 'none'")
     html.write_text(raw, encoding="utf-8")
     module = app / "standalone-mac/local-playback.cjs"
     module.write_text(LOCAL_PLAYBACK_MODULE, encoding="utf-8")
@@ -223,8 +223,7 @@ def install_local_player_stage(app: Path):
         "// Application Support directory instead of isolated Gallery userData.\n"
         "const galleryEarlyUserData = path.join(app.getPath('appData'), DATA_FOLDER);\n"
         "fs.mkdirSync(galleryEarlyUserData, {recursive:true});\n"
-        "app.setPath('userData', galleryEarlyUserData);\n"
-        "localPlayback.setupScheme(require('electron'));")
+        "app.setPath('userData', galleryEarlyUserData);")
     text = replace_exact(text, "let host;\n",
         "let host;\nlet localPlayer;\n"
         "// Diagnostic-only fail-fast watchdog; no changes to user launches.\n"
@@ -235,7 +234,7 @@ def install_local_player_stage(app: Path):
     text = replace_exact(text,
         "  // Attach before the host's microtask-scheduled first load completes.",
         "  localPlayer=localPlayback.install({electron:require('electron'),win:host.win,\n"
-        "    partition:'gallery-standalone-a2-temporary'});\n"
+        "    allowMediaUrl:host.setMediaUrl});\n"
         "  // Attach before the host's microtask-scheduled first load completes.")
     text = replace_exact(text,
         "      { label: 'Reload Embedded Interface', accelerator: 'CmdOrCtrl+R', click: reload },",
@@ -254,11 +253,11 @@ def install_local_player_stage(app: Path):
         "  }else{showStartupError(error);app.quit();}\n")
     text = replace_exact(text,
         "  localPlayer=localPlayback.install({electron:require('electron'),win:host.win,\n"
-        "    partition:'gallery-standalone-a2-temporary'});",
+        "    allowMediaUrl:host.setMediaUrl});",
         "  if(process.env.GALLERY_A2_PACKAGED_SMOKE_RESULT)\n"
         "   console.log('GALLERY_A2_LOCAL_PROTOCOL_INSTALL_START');\n"
         "  localPlayer=localPlayback.install({electron:require('electron'),win:host.win,\n"
-        "    partition:'gallery-standalone-a2-temporary'});\n"
+        "    allowMediaUrl:host.setMediaUrl});\n"
         "  if(process.env.GALLERY_A2_PACKAGED_SMOKE_RESULT)\n"
         "   console.log('GALLERY_A2_LOCAL_PROTOCOL_INSTALL_OK');")
     # Preserve all packaged GUI assertions, but require a real normal Quit
@@ -316,7 +315,11 @@ def install_local_player_stage(app: Path):
     const chosen=await host.win.webContents.executeJavaScript(
       '({selected:document.querySelector(".gallery-local-player")?.hidden===false,'+
       'src:document.querySelector(".gallery-local-player video")?.getAttribute("src")})');
-    if(!chosen.selected||chosen.src!=='gallery-local://selected/video')
+    const source=new URL(chosen.src||'http://invalid/');
+    const pieces=source.pathname.split('/');
+    if(!chosen.selected||source.protocol!=='http:'||
+       source.hostname!=='127.0.0.1'||Number(source.port)<=0||
+       pieces.length!==3||pieces[1]!=='media'||!/^[a-f0-9]{48}$/.test(pieces[2]))
       throw new Error('PACKAGED_A2_SELECTED_VIDEO_RENDERER_MISSING');
     // A real H.264 file must decode AND seek in the packaged Chromium player.
     // The earlier fake MP4 only proved a picker route and missed user failure.
@@ -361,9 +364,28 @@ def install_local_player_stage(app: Path):
     host = app / "standalone-mac/host.cjs"
     text = host.read_text(encoding="utf-8")
     text = replace_exact(text,
+        "  const privateSession = session.fromPartition(PRIVATE_PARTITION);",
+        "  // Allow one selected-media URL set only by trusted Electron main code.\n"
+        "  let allowedMediaUrl = null;\n"
+        "  const privateSession = session.fromPartition(PRIVATE_PARTITION);")
+    text = replace_exact(text,
         "callback({ cancel: details.url !== trustedUrl });",
         "callback({ cancel: details.url !== trustedUrl &&\n"
-        "   details.url !== 'gallery-local://selected/video' });")
+        "   details.url !== allowedMediaUrl });")
+    text = replace_exact(text,
+        "  return { win, reload, trustedUrl, handler };",
+        """  const setMediaUrl=url=>{
+    if(url!==null){
+      if(typeof url!=='string')throw new Error('INVALID_A2_LOCAL_MEDIA_ENDPOINT');
+      const parsed=new URL(url), parts=parsed.pathname.split('/');
+      if(parsed.protocol!=='http:'||parsed.hostname!=='127.0.0.1'||
+         !parsed.port||parsed.username||parsed.password||parsed.search||parsed.hash||
+         parts.length!==3||parts[1]!=='media'||!/^[a-f0-9]{48}$/.test(parts[2]))
+        throw new Error('INVALID_A2_LOCAL_MEDIA_ENDPOINT');
+    }
+    allowedMediaUrl=url;
+  };
+  return { win, reload, trustedUrl, handler, setMediaUrl };""")
     host.write_text(text, encoding="utf-8")
 
 
@@ -479,7 +501,7 @@ def stage(root: Path):
         "electron": ELECTRON,
         "renderer_contract": "gallery.snapshot.v1",
         "appearance": "accepted-revision-06-provisional-native-layout",
-        "local_playback": "explicit-file-picker-single-video-prototype",
+        "local_playback": "picker-selected-loopback-only-ranged-stream",
         "native_light_backing": "trusted-enum-main-frame-only",
         "renderer_html_bytes": len(content),
         "renderer_html_sha256": sha256(html),

@@ -69,50 +69,46 @@ class GalleryLocalTestStage(unittest.TestCase):
             subprocess.run(["node", "--check", str(player)], check=True,
                            capture_output=True, timeout=10)
             module_text = player.read_text()
-            self.assertIn("gallery-local://selected/video", module_text)
+            self.assertIn("http://127.0.0.1:", module_text)
+            self.assertNotIn("gallery-local://", module_text)
             self.assertIn("const contents=win.webContents;", module_text)
             self.assertIn("contents.removeListener('did-finish-load',inject)", module_text)
             self.assertNotIn("win.webContents.removeListener('did-finish-load',inject)", module_text)
             self.assertIn("code===2?'Local video could not be read.'", module_text)
             self.assertIn("code===3?'Video decoding failed.'", module_text)
-            self.assertIn("registerSchemesAsPrivileged", module_text)
-            self.assertIn("req.url!==VIDEO_URL", module_text)
-            self.assertIn("Content-Range", module_text)
-            self.assertIn("electron.net.fetch(pathToFileURL(selected.path).href", module_text)
-            self.assertIn("bypassCustomProtocolHandlers:true", module_text)
-            self.assertIn("corsEnabled:true", module_text)
+            self.assertIn("'Content-Range'", module_text)
+            self.assertIn("crypto.randomBytes(24).toString('hex')", module_text)
+            self.assertIn("listener.listen(0,'127.0.0.1'", module_text)
+            self.assertIn("const onRequest=(req,res)=>", module_text)
+            self.assertIn("req.headers.host!==endpoint.host", module_text)
+            self.assertIn("req.headers.origin!=='null'", module_text)
+            self.assertIn("server=await startServer()", module_text)
+            self.assertIn("closeAllConnections()", module_text)
             self.assertIn("video.crossOrigin='anonymous'", module_text)
-            self.assertIn("'Access-Control-Allow-Origin':'*'", module_text)
-            self.assertIn("GALLERY_A2_MEDIA_HANDLER_REACHED", module_text)
             self.assertIn("showOpenDialog(win", module_text)
-            self.assertNotIn("http://", module_text)
             self.assertNotIn("https://", module_text)
+            self.assertNotIn("registerSchemesAsPrivileged", module_text)
+            self.assertNotIn("electron.net.fetch", module_text)
             self.assertEqual(proof["local_playback"],
-                             "explicit-file-picker-single-video-prototype")
-            self.assertIn("details.url !== 'gallery-local://selected/video'", host)
+                             "picker-selected-loopback-only-ranged-stream")
+            self.assertIn("details.url !== allowedMediaUrl", host)
+            self.assertIn("setMediaUrl=url=>", host)
+            self.assertIn("parsed.hostname!=='127.0.0.1'", host)
             self.assertIn("Open Local Video", (app / "standalone-mac/main.cjs").read_text())
             staged_main = (app / "standalone-mac/main.cjs").read_text()
-            # Native profile/cache setup must precede protocol registration
-            # and Electron ready; keep the directory strictly Gallery-owned.
+            # Preserve the Gallery-owned profile before Electron readiness.
             self.assertIn("fs.mkdirSync(galleryEarlyUserData, {recursive:true})", staged_main)
             self.assertIn("app.setPath('userData', galleryEarlyUserData)", staged_main)
-            self.assertIn("localPlayback.setupScheme(require('electron'))", staged_main)
+            self.assertNotIn("localPlayback.setupScheme", staged_main)
             self.assertLess(staged_main.index("fs.mkdirSync(galleryEarlyUserData"),
                             staged_main.index("app.setPath('userData', galleryEarlyUserData)"))
             self.assertLess(staged_main.index("app.setPath('userData', galleryEarlyUserData)"),
-                            staged_main.index("localPlayback.setupScheme(require('electron'))"))
-            self.assertLess(staged_main.index("localPlayback.setupScheme(require('electron'))"),
                             staged_main.index("app.whenReady().then"))
             self.assertIn("path.join(app.getPath('appData'), DATA_FOLDER)", staged_main)
-            # The normal packaged smoke keeps its original real-GUI assertions
-            # and Electron exit. Do not mask shutdown regressions with process.exit.
-            self.assertNotIn("process.exit(smokeExitCode)",
-                             (app / "standalone-mac/main.cjs").read_text())
-            self.assertIn("if(!protocolInstalled){", module_text)
-            self.assertIn("custom=electron.session.fromPartition(partition).protocol;", module_text)
-            self.assertIn("custom.handle('gallery-local',onRequest);protocolInstalled=true;", module_text)
-            self.assertLess(module_text.index("if(!protocolInstalled){"),
-                            module_text.index("custom=electron.session.fromPartition(partition).protocol;"))
+            # Original real-GUI/normal Quit gates stay unchanged.
+            self.assertNotIn("process.exit(smokeExitCode)", staged_main)
+            self.assertIn("allowMediaUrl:host.setMediaUrl", staged_main)
+            self.assertIn("PACKAGED_A2_SELECTED_VIDEO_RENDERER_MISSING", staged_main)
             self.assertNotIn("process.exit(ok ? 0 : 1)", staged_main)
             self.assertIn("if(ok)app.quit();else app.exit(1);", staged_main)
             self.assertIn("PACKAGED_A2_LOCAL_MEDIA_SELECTION_FAILED", staged_main)
@@ -128,11 +124,11 @@ class GalleryLocalTestStage(unittest.TestCase):
             self.assertEqual(proof["renderer_html_sha256"], module.sha256(html))
             csp = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)"', html.read_text())
             self.assertIsNotNone(csp)
-            self.assertIn("media-src file: blob: gallery-local:", csp.group(1))
+            self.assertIn("media-src file: blob: http://127.0.0.1:*", csp.group(1))
             self.assertIn("default-src 'none'", csp.group(1))
             self.assertIn("connect-src 'none'", csp.group(1))
             self.assertIn("img-src data:", csp.group(1))
-            self.assertNotIn("http:", csp.group(1))
+            self.assertNotIn("http:", csp.group(1).replace("http://127.0.0.1:*", ""))
             self.assertNotIn("https:", csp.group(1))
             self.assertIn(b"const demo=[];", html.read_bytes())
             self.assertIn(b'body class="gallery-a2-integrated-window" data-theme="ocean"', html.read_bytes())
@@ -181,7 +177,7 @@ class GalleryLocalTestStage(unittest.TestCase):
 
 
     def test_explicit_selected_file_and_bounded_range_protocol(self):
-        with tempfile.TemporaryDirectory(prefix="gallery-local-player-contract-") as directory:
+        with tempfile.TemporaryDirectory(prefix="gallery-loopback-player-contract-") as directory:
             location = Path(directory)
             output = location / "stage"
             module.stage(output)
@@ -190,78 +186,74 @@ class GalleryLocalTestStage(unittest.TestCase):
             script = r"""
 const assert=require('node:assert/strict');
 const {EventEmitter}=require('node:events');
-const media=require(process.argv[1]);
+const http=require('node:http');
+const player=require(process.argv[1]);
 const picked=process.argv[2];
-let handler,registered,code,sessionCreationCount=0;
+let code='',authorized=[],dialogCanceled=false;
 const electron={
- protocol:{registerSchemesAsPrivileged:x=>{registered=x}},
- session:{fromPartition:()=>{sessionCreationCount++;return {protocol:{
-  handle:(scheme,fn)=>{assert.equal(scheme,'gallery-local');handler=fn;},
-  unhandle:scheme=>assert.equal(scheme,'gallery-local')
- }};}},
- dialog:{showOpenDialog:async()=>({canceled:false,filePaths:[picked]})}
+ session:{fromPartition:()=>{throw new Error('No Electron media session should be created')}},
+ dialog:{showOpenDialog:async()=>dialogCanceled?{canceled:true,filePaths:[]}:
+  {canceled:false,filePaths:[picked]}}
 };
-const win=new EventEmitter();win.webContents=new EventEmitter();
-win.webContents.executeJavaScript=async text=>{code=text};
+const win=new EventEmitter();
+win.webContents=new EventEmitter();
+win.webContents.executeJavaScript=async script=>{code=script};
 const contents=win.webContents;
+const request=(url,options={})=>new Promise((resolve,reject)=>{
+ const chunks=[];
+ const req=http.request(url,{method:options.method||'GET',headers:options.headers||{}},res=>{
+  res.on('data',chunk=>chunks.push(chunk));
+  res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,
+    data:Buffer.concat(chunks).toString()}));
+ });
+ req.on('error',reject);req.end();
+});
 (async()=>{
- media.setupScheme(electron);
- assert.deepEqual(registered.map(x=>x.scheme),['gallery-local']);
- assert.equal(registered[0].privileges.secure,true);
- assert.equal(registered[0].privileges.corsEnabled,true);
- const session=media.install({electron,win,partition:'gallery-standalone-a2-temporary'});
- assert.equal(handler,undefined,'no handler may be active before user selection');
- assert.equal(sessionCreationCount,0,'no Electron media session before file selection');
- assert.equal(win.listenerCount('closed'),0,'no native media listener during empty-library startup');
- assert.equal(win.webContents.listenerCount('did-finish-load'),0,'no load injection during startup');
- const activePicker=electron.dialog.showOpenDialog;
- electron.dialog.showOpenDialog=async()=>({canceled:true,filePaths:[]});
+ const session=player.install({electron,win,allowMediaUrl:url=>authorized.push(url)});
+ assert.equal(win.listenerCount('closed'),0,'no native hook on empty-library startup');
+ assert.equal(contents.listenerCount('did-finish-load'),0,'no load hook on startup');
+ dialogCanceled=true;
  assert.equal(await session.choose(),false,'canceling picker must be inert');
- assert.equal(sessionCreationCount,0,'cancel may not start media session');
- assert.equal(win.listenerCount('closed'),0,'cancel may not install native window listener');
- assert.equal(win.webContents.listenerCount('did-finish-load'),0,'cancel may not install navigation listener');
- electron.dialog.showOpenDialog=activePicker;
+ assert.equal(authorized.length,0,'cancel may not start HTTP server');
+ assert.equal(win.listenerCount('closed'),0,'cancel may not attach native listener');
+ dialogCanceled=false;
  assert.equal(await session.choose(),true);
- assert.equal(sessionCreationCount,1,'only selected media creates the session');
- assert.equal(win.listenerCount('closed'),1,'valid selection registers window teardown');
- assert.equal(win.webContents.listenerCount('did-finish-load'),1,'valid selection enables reload player injection');
- assert(code.includes('galleryOpenLocalVideo('));
- assert(!code.includes(picked),'absolute file path must not enter renderer');
- const res=await handler(new Request(media.VIDEO_URL,{
-  headers:{range:'bytes=2-4'}}));
- assert.equal(res.status,206);
- assert.equal(res.headers.get('content-range'),'bytes 2-4/6');
- assert.equal(res.headers.get('access-control-allow-origin'),'*');
- assert.equal(await res.text(),'cde');
- const forbidden=await handler(new Request('gallery-local://other/video'));
- assert.equal(forbidden.status,404);
- assert.equal((await handler(new Request(media.VIDEO_URL,{
-  headers:{range:'bytes=20-30'}}))).status,416);
- // Native fetch must use only the authorized file, preserving source and Range.
- let calls=0;
- electron.net={fetch:async(url,options)=>{
-  calls++;
-  assert.equal(url,require('node:url').pathToFileURL(require('node:fs').realpathSync(picked)).href);
-  assert.equal(options.bypassCustomProtocolHandlers,true);
-  assert.equal(options.method,'GET');
-  assert.equal(options.headers.Range,'bytes=2-4');
-  return new Response('cde',{status:206,headers:{'Content-Range':'bytes 2-4/6'}});
- }};
- const native=await handler(new Request(media.VIDEO_URL,{
-  headers:{range:'bytes=2-4'}}));
- assert.equal(native.status,206);
- assert.equal(native.headers.get('access-control-allow-origin'),'*');
- assert.equal(await native.text(),'cde');
- assert.equal(calls,1);
- assert(!code.includes(picked),'native local path cannot cross to renderer');
- delete electron.net;
- // Real Electron throws for win.webContents after BrowserWindow is destroyed.
+ assert.equal(authorized.length,1,'file selection opens exactly one loopback URL');
+ const url=authorized[0];
+ assert.match(url,/^http:\/\/127\.0\.0\.1:\d+\/media\/[a-f0-9]{48}$/);
+ assert.equal(win.listenerCount('closed'),1);
+ assert.equal(contents.listenerCount('did-finish-load'),1);
+ assert(code.includes('galleryOpenLocalVideo('),'trusted player must receive new URL');
+ assert(code.includes(url),'renderer should receive exactly the authorized URL');
+ assert(!code.includes(picked),'absolute user path must never enter renderer');
+ const full=await request(url);
+ assert.equal(full.status,200);
+ assert.equal(full.data,'abcdef');
+ assert.equal(full.headers['content-type'],'video/webm');
+ assert.equal(full.headers['access-control-allow-origin'],'*');
+ const range=await request(url,{headers:{range:'bytes=2-4'}});
+ assert.equal(range.status,206);
+ assert.equal(range.headers['content-range'],'bytes 2-4/6');
+ assert.equal(range.headers['content-length'],'3');
+ assert.equal(range.data,'cde');
+ const suffix=await request(url,{headers:{range:'bytes=-2'}});
+ assert.equal(suffix.status,206);
+ assert.equal(suffix.data,'ef');
+ assert.equal((await request(url,{method:'HEAD'})).status,200);
+ assert.equal((await request(url,{method:'OPTIONS',headers:{origin:'null'}})).status,204);
+ assert.equal((await request(url,{headers:{range:'bytes=20-30'}})).status,416);
+ assert.equal((await request(url+'/wrong')).status,404);
+ assert.equal((await request(url,{method:'POST'})).status,405);
+ assert.equal((await request(url,{headers:{host:'untrusted.example'}})).status,404);
+ assert.equal((await request(url,{headers:{origin:'https://untrusted.example'}})).status,403);
+ // Simulate Electron's post-destruction getter throwing during the close hook.
  Object.defineProperty(win,'webContents',{get(){throw new TypeError('Object has been destroyed')}});
- assert.doesNotThrow(()=>win.emit('closed'),'window destruction must not read the dead getter');
- assert.equal(win.listenerCount('closed'),0,'teardown removes window listener');
- assert.equal(contents.listenerCount('did-finish-load'),0,'teardown removes reload injection');
- assert.equal(sessionCreationCount,1);
- assert.equal((await handler(new Request(media.VIDEO_URL))).status,404);
+ assert.doesNotThrow(()=>win.emit('closed'));
+ assert.equal(authorized.at(-1),null,'close must revoke exact private URL');
+ assert.equal(win.listenerCount('closed'),0);
+ assert.equal(contents.listenerCount('did-finish-load'),0);
+ await new Promise(resolve=>setTimeout(resolve,80));
+ await assert.rejects(request(url),'closed loopback listener must be unavailable');
 })().catch(err=>{console.error(err);process.exitCode=1;});
 """
             subprocess.run(["node", "-e", script, str(output / "app/standalone-mac/local-playback.cjs"),
