@@ -290,8 +290,7 @@ def install_local_player_stage(app: Path):
     text = replace_exact(text,
         "{ initial: first, reloaded: second, sameGalleryDatabaseBytes: true,",
         "{ initial: first, reloaded: second, sameGalleryDatabaseBytes: true,\n"
-        "        selectedLocalVideoForShutdown:true,
-        realH264DecodedAndSeeked:true,")
+        "        selectedLocalVideoForShutdown:true,\n        realH264DecodedAndSeeked:true,")
     main.write_text(text, encoding="utf-8")
 
     host = app / "standalone-mac/host.cjs"
