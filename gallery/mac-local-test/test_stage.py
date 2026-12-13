@@ -19,6 +19,10 @@ class GalleryLocalTestStage(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="gallery-a2-package-unit-") as directory:
             output = Path(directory) / "stage"
             proof = module.stage(output)
+            fixture = output.parent / "gallery-a2-selected-local-smoke.mp4"
+            self.assertEqual(fixture.stat().st_size, 1776)
+            self.assertEqual(module.sha256(fixture), module.CI_H264_SHA256)
+            self.assertIn(b"avc1", fixture.read_bytes())
             app = output / "app"
             self.assertEqual(proof["kind"], "GALLERY_A2_LOCAL_TEST_NOT_RELEASE")
             self.assertEqual(proof["target"], "darwin-arm64")
@@ -107,6 +111,9 @@ class GalleryLocalTestStage(unittest.TestCase):
             self.assertIn("if(ok)app.quit();else app.exit(1);", staged_main)
             self.assertIn("PACKAGED_A2_LOCAL_MEDIA_SELECTION_FAILED", staged_main)
             self.assertIn("selectedLocalVideoForShutdown:true", staged_main)
+            self.assertIn("realH264DecodedAndSeeked:true", staged_main)
+            self.assertIn("PACKAGED_A2_REAL_H264_PLAY_AND_SEEK_PASSED", staged_main)
+            self.assertNotIn("Buffer.from('0000001866747970", staged_main)
             self.assertIn("app.exit(ok ? 0 : 1)", (HERE / "main.cjs").read_text())
             self.assertNotIn("process.exit(ok ? 0 : 1)", (HERE / "main.cjs").read_text())
             html = app / "standalone-mac/Gallery-A2-Test.html"

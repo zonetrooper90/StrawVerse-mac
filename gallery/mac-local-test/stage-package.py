@@ -27,6 +27,9 @@ FILE_MAP = {
 APP_NAME = "Gallery A2 Local Test"
 APP_ID = "dev.gallery.a2-local-test"
 ELECTRON = "42.5.0"
+# Synthetic 2s baseline-profile H.264 fixture, kept ONLY in A2 tests.
+CI_H264_MP4 = HERE / "fixtures/h264-baseline-2s.mp4"
+CI_H264_SHA256 = "9ed44bde70f5634df1d276537213d9727097b1c31ec0f4900debd7dec473f3b7"
 
 
 
@@ -236,7 +239,8 @@ def install_local_player_stage(app: Path):
         "    finish(true, 'PACKAGED_A2_EMPTY_GALLERY_RELOAD_AND_IPC_PASSED',",
         """    const fixture=path.join(process.env.RUNNER_TEMP || dataDir,
       'gallery-a2-selected-local-smoke.mp4');
-    fs.writeFileSync(fixture,Buffer.from('000000186674797069736f6d0000020069736f6d69736f32','hex'));
+    if(!fs.statSync(fixture).isFile()||fs.statSync(fixture).size!==1776)
+      throw new Error('PACKAGED_A2_REAL_H264_FIXTURE_MISSING');
     const originalPicker=dialog.showOpenDialog;
     let selected=false;
     try{
@@ -249,11 +253,45 @@ def install_local_player_stage(app: Path):
       'src:document.querySelector(".gallery-local-player video")?.getAttribute("src")})');
     if(!chosen.selected||chosen.src!=='gallery-local://selected/video')
       throw new Error('PACKAGED_A2_SELECTED_VIDEO_RENDERER_MISSING');
+    // A real H.264 file must decode AND seek in the packaged Chromium player.
+    // The earlier fake MP4 only proved a picker route and missed user failure.
+    const decoded=await host.win.webContents.executeJavaScript(`
+      (async()=>{
+        const v=document.querySelector('.gallery-local-player video');
+        const info=()=>({code:v.error?.code||0,
+          error:String(v.error?.message||'').slice(0,200),
+          networkState:v.networkState,readyState:v.readyState,
+          duration:v.duration,currentTime:v.currentTime,
+          canPlay:v.canPlayType('video/mp4; codecs="avc1.42E00A"')});
+        const wait=async(test,label,timeout=14000)=>{
+          const until=Date.now()+timeout;
+          while(Date.now()<until){
+            if(v.error)throw new Error(label+'_'+JSON.stringify(info()));
+            if(test())return;
+            await new Promise(resolve=>setTimeout(resolve,80));
+          }
+          throw new Error(label+'_TIMEOUT_'+JSON.stringify(info()));
+        };
+        await wait(()=>v.readyState>=2 && v.duration>=1.8,
+          'PACKAGED_A2_H264_METADATA');
+        v.muted=true;
+        await v.play();
+        await wait(()=>v.currentTime>0.08,'PACKAGED_A2_H264_PLAY',3500);
+        v.pause();
+        v.currentTime=1.3;
+        await wait(()=>!v.seeking && v.currentTime>=1.2 && v.readyState>=2,
+          'PACKAGED_A2_H264_SEEK',4000);
+        return info();
+      })()`,true);
+    if(decoded.duration<1.8||decoded.currentTime<1.2)
+      throw new Error('PACKAGED_A2_H264_NOT_PLAYABLE_'+JSON.stringify(decoded));
+    console.log('PACKAGED_A2_REAL_H264_PLAY_AND_SEEK_PASSED');
     finish(true, 'PACKAGED_A2_EMPTY_GALLERY_RELOAD_AND_IPC_PASSED',""")
     text = replace_exact(text,
         "{ initial: first, reloaded: second, sameGalleryDatabaseBytes: true,",
         "{ initial: first, reloaded: second, sameGalleryDatabaseBytes: true,\n"
-        "        selectedLocalVideoForShutdown:true,")
+        "        selectedLocalVideoForShutdown:true,
+        realH264DecodedAndSeeked:true,")
     main.write_text(text, encoding="utf-8")
 
     host = app / "standalone-mac/host.cjs"
@@ -279,6 +317,15 @@ def stage(root: Path):
         if not root.is_dir() or any(root.iterdir()):
             raise ValueError("Staging output must be a new empty directory")
     root.mkdir(parents=True, exist_ok=True)
+    # Copy a checksum-pinned genuine H.264 video to the disposable runner temp.
+    # This file is NOT packaged, does not touch user media or canonical assets.
+    media_bytes = CI_H264_MP4.read_bytes()
+    if len(media_bytes) != 1776 or hashlib.sha256(media_bytes).hexdigest() != CI_H264_SHA256:
+        raise ValueError("A2 H264 smoke fixture failed immutable checksum")
+    fixture = root.parent / "gallery-a2-selected-local-smoke.mp4"
+    if fixture.exists():
+        raise ValueError("Refusing to overwrite an existing A2 media fixture")
+    fixture.write_bytes(media_bytes)
     subprocess.run(
         [sys.executable, str(GALLERY / "tools/build-gallery.py"), "--check"],
         cwd=REPO, check=True,
