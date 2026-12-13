@@ -386,6 +386,13 @@ def install_local_player_stage(app: Path):
     allowedMediaUrl=url;
   };
   return { win, reload, trustedUrl, handler, setMediaUrl };""")
+    # For the immutable packaged A2 HTML, refresh data in the SAME renderer.
+    # Editable development host keeps its original full source loadFile reload.
+    text = replace_exact(text, "      await contents.loadFile(uiFile);",
+        "      const refreshed=await contents.executeJavaScript(\n"
+        "        'window.galleryA2SoftReload?.()');\n"
+        "      if(refreshed!==true)\n"
+        "        throw new Error('PACKAGED_A2_IN_PLACE_REFRESH_FAILED');")
     host.write_text(text, encoding="utf-8")
 
 

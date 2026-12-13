@@ -261,7 +261,29 @@ async function runPackagedSmoke(dataDir) {
     await nativeTransition('leave-full-screen', () => host.win.setFullScreen(false));
     const restored = await waitNativeWindow('normal');
     const before = fs.readFileSync(path.join(dataDir, 'gallery.sqlite'));
-    if (await host.reload() !== true) throw new Error('PACKAGED_MAC_RELOAD_FAILED');
+    // Physical Mac regression: full-document Cmd+R showed blank Discover and
+    // empty toolbar icon circles for multiple frames. No navigation is allowed.
+    await host.win.webContents.executeJavaScript(
+      'window.galleryA2ReloadIdentity={token:"same-document"}');
+    let reloadNavigations=0;
+    const onReloadNavigation=()=>{reloadNavigations++;};
+    host.win.webContents.on('did-start-navigation',onReloadNavigation);
+    let reloadResult;
+    try{reloadResult=await host.reload();}
+    finally{host.win.webContents.removeListener('did-start-navigation',onReloadNavigation);}
+    if(reloadResult!==true)throw new Error('PACKAGED_MAC_RELOAD_FAILED');
+    const identity=await host.win.webContents.executeJavaScript(
+      '({token:window.galleryA2ReloadIdentity?.token,'+
+      'softReload:typeof window.galleryA2SoftReload,'+
+      'discoverTitle:document.querySelector("[data-tab-page=discover] h1")?.textContent,'+
+      'settingsIcon:Boolean(document.getElementById("settings").querySelector("svg")),'+
+      'searchIcon:Boolean(document.getElementById("search").querySelector("svg"))})');
+    if(reloadNavigations!==0||identity.token!=='same-document'||
+       identity.softReload!=='function'||identity.discoverTitle!=='Discover'||
+       !identity.settingsIcon||!identity.searchIcon)
+      throw new Error('PACKAGED_A2_RELOAD_REMOUNTED_WINDOW_'+
+        JSON.stringify({reloadNavigations,identity}));
+    console.log('PACKAGED_A2_SAME_DOCUMENT_RELOAD_PASSED');
     const second = await waitForReady();
     const reloadedWindow = await waitNativeWindow('normal');
     if (second.phase !== 'ready' || second.library !== 0 ||

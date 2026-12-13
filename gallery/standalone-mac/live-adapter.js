@@ -67,39 +67,50 @@ function downloads() {
     status:item.status||'Status unavailable',lang:'Unavailable',
     tags:[],blurb:item.description||''};
  }
- // User's real-Mac inspection clarified that Gallery should open on Discover,
- // even while its local Library and Watch History data load in the background.
- // The canonical HTML already bootstraps Discover. Keep visible and logical
- // navigation aligned, including after a packaged Cmd+R reload.
- state.view='discover';
- updateActiveTab('discover');
- render();
- snapTabTrack('discover');
- status('Gallery A2 · Reading Gallery-owned Library and Watch History…','loading',0,0);
- if(!window.galleryStandalone||typeof window.galleryStandalone.readSnapshot!=='function'){
-  status('Gallery A2 · Secure local data bridge unavailable. No sample data shown.','unavailable',0,0);
-  return;
- }
- window.galleryStandalone.readSnapshot({limit:40}).then(function(answer){
-  if(!answer||answer.ok!==true||!answer.snapshot||
-    answer.snapshot.contract!=='gallery.snapshot.v1'||
-    !Array.isArray(answer.snapshot.library)||!Array.isArray(answer.snapshot.watchHistory)||
-    answer.snapshot.library.length>100||answer.snapshot.watchHistory.length>100) {
-   throw Error('INVALID_SNAPSHOT');
+ // A2-only, same-document data refresh. Packaged source is immutable:
+ // Cmd+R must not tear down the native renderer or expose empty template
+ // chrome. The editable development shell still rebuilds source on reload.
+ let refreshGeneration=0;
+ function refreshA2NativeView(){
+  const generation=++refreshGeneration;
+  // Retain original Discover-on-reload behavior without a browser navigation.
+  state.view='discover';
+  updateActiveTab('discover');
+  render();
+  snapTabTrack('discover');
+  status('Gallery A2 · Reading Gallery-owned Library and Watch History…','loading',0,0);
+  if(!window.galleryStandalone||typeof window.galleryStandalone.readSnapshot!=='function'){
+   status('Gallery A2 · Secure local data bridge unavailable. No sample data shown.','unavailable',0,0);
+   return Promise.resolve(false);
   }
-  const media=answer.snapshot.library.map(liveMedia);
-  const history=answer.snapshot.watchHistory.map(liveHistory);
-  if(media.some(x=>x===null)||history.some(x=>x===null))throw Error('INVALID_RECORD');
-  demo.splice(0,demo.length,...media);
-  whRecords=history;
-  render();
-  status('Gallery A2 · Local read-only data · '+media.length+' titles · '
-    +history.length+' visible history entries · Playback unavailable',
-    'ready',media.length,history.length);
- }).catch(function(){
-  demo.splice(0,demo.length);
-  whRecords=[];
-  render();
-  status('Gallery A2 · Data unavailable. No demo records shown.','unavailable',0,0);
- });
+  return window.galleryStandalone.readSnapshot({limit:40}).then(function(answer){
+   if(generation!==refreshGeneration)return false;
+   if(!answer||answer.ok!==true||!answer.snapshot||
+     answer.snapshot.contract!=='gallery.snapshot.v1'||
+     !Array.isArray(answer.snapshot.library)||!Array.isArray(answer.snapshot.watchHistory)||
+     answer.snapshot.library.length>100||answer.snapshot.watchHistory.length>100) {
+    throw Error('INVALID_SNAPSHOT');
+   }
+   const media=answer.snapshot.library.map(liveMedia);
+   const history=answer.snapshot.watchHistory.map(liveHistory);
+   if(media.some(x=>x===null)||history.some(x=>x===null))throw Error('INVALID_RECORD');
+   demo.splice(0,demo.length,...media);
+   whRecords=history;
+   render();
+   status('Gallery A2 · Local read-only data · '+media.length+' titles · '
+     +history.length+' visible history entries · Playback unavailable',
+     'ready',media.length,history.length);
+   return true;
+  }).catch(function(){
+   if(generation!==refreshGeneration)return false;
+   demo.splice(0,demo.length);
+   whRecords=[];
+   render();
+   status('Gallery A2 · Data unavailable. No demo records shown.','unavailable',0,0);
+   return false;
+  });
+ }
+ // Existing trusted snapshot bridge only: no new renderer IPC or network.
+ window.galleryA2SoftReload=()=>refreshA2NativeView();
+ void refreshA2NativeView();
 })();
