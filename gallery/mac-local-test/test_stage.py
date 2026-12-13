@@ -80,6 +80,10 @@ class GalleryLocalTestStage(unittest.TestCase):
             self.assertIn("Content-Range", module_text)
             self.assertIn("electron.net.fetch(pathToFileURL(selected.path).href", module_text)
             self.assertIn("bypassCustomProtocolHandlers:true", module_text)
+            self.assertIn("corsEnabled:true", module_text)
+            self.assertIn("video.crossOrigin='anonymous'", module_text)
+            self.assertIn("'Access-Control-Allow-Origin':'*'", module_text)
+            self.assertIn("GALLERY_A2_MEDIA_HANDLER_REACHED", module_text)
             self.assertIn("showOpenDialog(win", module_text)
             self.assertNotIn("http://", module_text)
             self.assertNotIn("https://", module_text)
@@ -115,6 +119,8 @@ class GalleryLocalTestStage(unittest.TestCase):
             self.assertIn("selectedLocalVideoForShutdown:true", staged_main)
             self.assertIn("realH264DecodedAndSeeked:true", staged_main)
             self.assertIn("PACKAGED_A2_REAL_H264_PLAY_AND_SEEK_PASSED", staged_main)
+            self.assertIn("PACKAGED_A2_H264_BLOB_METADATA_PASSED", staged_main)
+            self.assertIn("PACKAGED_A2_H264_BLOB_CONTROL_FAILED", staged_main)
             self.assertNotIn("Buffer.from('0000001866747970", staged_main)
             self.assertIn("app.exit(ok ? 0 : 1)", (HERE / "main.cjs").read_text())
             self.assertNotIn("process.exit(ok ? 0 : 1)", (HERE / "main.cjs").read_text())
@@ -202,6 +208,7 @@ const contents=win.webContents;
  media.setupScheme(electron);
  assert.deepEqual(registered.map(x=>x.scheme),['gallery-local']);
  assert.equal(registered[0].privileges.secure,true);
+ assert.equal(registered[0].privileges.corsEnabled,true);
  const session=media.install({electron,win,partition:'gallery-standalone-a2-temporary'});
  assert.equal(handler,undefined,'no handler may be active before user selection');
  assert.equal(sessionCreationCount,0,'no Electron media session before file selection');
@@ -224,6 +231,7 @@ const contents=win.webContents;
   headers:{range:'bytes=2-4'}}));
  assert.equal(res.status,206);
  assert.equal(res.headers.get('content-range'),'bytes 2-4/6');
+ assert.equal(res.headers.get('access-control-allow-origin'),'*');
  assert.equal(await res.text(),'cde');
  const forbidden=await handler(new Request('gallery-local://other/video'));
  assert.equal(forbidden.status,404);
@@ -242,6 +250,7 @@ const contents=win.webContents;
  const native=await handler(new Request(media.VIDEO_URL,{
   headers:{range:'bytes=2-4'}}));
  assert.equal(native.status,206);
+ assert.equal(native.headers.get('access-control-allow-origin'),'*');
  assert.equal(await native.text(),'cde');
  assert.equal(calls,1);
  assert(!code.includes(picked),'native local path cannot cross to renderer');
