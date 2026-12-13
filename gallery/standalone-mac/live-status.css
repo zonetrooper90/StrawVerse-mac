@@ -125,3 +125,11 @@ body.gallery-a2-integrated-window[data-theme] #header-search.is-open .header-sea
  pointer-events:none; opacity:.92;
 }
 .gallery-a2-noninteractive { cursor:default; }
+/* Native A2 compositor fix: paint the selected gradient behind the icon and
+ * text using nonnegative layers. No layout, tint or animation changes. */
+body.gallery-a2-integrated-window[data-theme] .top .tabs>.tab::before{
+ z-index:0;
+}
+body.gallery-a2-integrated-window[data-theme] .top .tabs>.tab .tab-label-wrap{
+ position:relative;z-index:1;
+}

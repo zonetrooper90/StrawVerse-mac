@@ -66,6 +66,11 @@ class GalleryLocalTestStage(unittest.TestCase):
                            capture_output=True, timeout=10)
             module_text = player.read_text()
             self.assertIn("gallery-local://selected/video", module_text)
+            self.assertIn("const contents=win.webContents;", module_text)
+            self.assertIn("contents.removeListener('did-finish-load',inject)", module_text)
+            self.assertNotIn("win.webContents.removeListener('did-finish-load',inject)", module_text)
+            self.assertIn("code===2?'Local video could not be read.'", module_text)
+            self.assertIn("code===3?'Video decoding failed.'", module_text)
             self.assertIn("registerSchemesAsPrivileged", module_text)
             self.assertIn("req.url!==VIDEO_URL", module_text)
             self.assertIn("Content-Range", module_text)
@@ -98,12 +103,22 @@ class GalleryLocalTestStage(unittest.TestCase):
             self.assertIn("custom.handle('gallery-local',onRequest);protocolInstalled=true;", module_text)
             self.assertLess(module_text.index("if(!protocolInstalled){"),
                             module_text.index("custom=electron.session.fromPartition(partition).protocol;"))
-            self.assertIn("process.exit(ok ? 0 : 1)",
-                          (app / "standalone-mac/main.cjs").read_text())
+            self.assertNotIn("process.exit(ok ? 0 : 1)", staged_main)
+            self.assertIn("if(ok)app.quit();else app.exit(1);", staged_main)
+            self.assertIn("PACKAGED_A2_LOCAL_MEDIA_SELECTION_FAILED", staged_main)
+            self.assertIn("selectedLocalVideoForShutdown:true", staged_main)
             self.assertIn("app.exit(ok ? 0 : 1)", (HERE / "main.cjs").read_text())
             self.assertNotIn("process.exit(ok ? 0 : 1)", (HERE / "main.cjs").read_text())
             html = app / "standalone-mac/Gallery-A2-Test.html"
             self.assertEqual(proof["renderer_html_sha256"], module.sha256(html))
+            csp = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)"', html.read_text())
+            self.assertIsNotNone(csp)
+            self.assertIn("media-src file: blob: gallery-local:", csp.group(1))
+            self.assertIn("default-src 'none'", csp.group(1))
+            self.assertIn("connect-src 'none'", csp.group(1))
+            self.assertIn("img-src data:", csp.group(1))
+            self.assertNotIn("http:", csp.group(1))
+            self.assertNotIn("https:", csp.group(1))
             self.assertIn(b"const demo=[];", html.read_bytes())
             self.assertIn(b'body class="gallery-a2-integrated-window" data-theme="ocean"', html.read_bytes())
             self.assertIn(b"clip-path:inset(0 0 0 100%)", html.read_bytes())
@@ -115,6 +130,8 @@ class GalleryLocalTestStage(unittest.TestCase):
             self.assertIn("grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr)", css)
             self.assertIn("height:70px;min-height:70px;padding:0 14px!important", css)
             self.assertIn("@media(max-width:1100px)", css)
+            self.assertIn("body.gallery-a2-integrated-window[data-theme] .top .tabs>.tab::before{\n z-index:0;", css)
+            self.assertIn("body.gallery-a2-integrated-window[data-theme] .top .tabs>.tab .tab-label-wrap{\n position:relative;z-index:1;", css)
             self.assertIn("--g1-capsule-width:min(310px,calc(50vw - 215px))", css)
             for selector in (
                 r"body\.gallery-a2-integrated-window\[data-theme\] #header-search \.header-search-field",
@@ -164,6 +181,7 @@ const electron={
 };
 const win=new EventEmitter();win.webContents=new EventEmitter();
 win.webContents.executeJavaScript=async text=>{code=text};
+const contents=win.webContents;
 (async()=>{
  media.setupScheme(electron);
  assert.deepEqual(registered.map(x=>x.scheme),['gallery-local']);
@@ -195,9 +213,11 @@ win.webContents.executeJavaScript=async text=>{code=text};
  assert.equal(forbidden.status,404);
  assert.equal((await handler(new Request(media.VIDEO_URL,{
   headers:{range:'bytes=20-30'}}))).status,416);
- win.emit('closed');
+ // Real Electron throws for win.webContents after BrowserWindow is destroyed.
+ Object.defineProperty(win,'webContents',{get(){throw new TypeError('Object has been destroyed')}});
+ assert.doesNotThrow(()=>win.emit('closed'),'window destruction must not read the dead getter');
  assert.equal(win.listenerCount('closed'),0,'teardown removes window listener');
- assert.equal(win.webContents.listenerCount('did-finish-load'),0,'teardown removes reload injection');
+ assert.equal(contents.listenerCount('did-finish-load'),0,'teardown removes reload injection');
  assert.equal(sessionCreationCount,1);
  assert.equal((await handler(new Request(media.VIDEO_URL))).status,404);
 })().catch(err=>{console.error(err);process.exitCode=1;});
