@@ -78,6 +78,8 @@ class GalleryLocalTestStage(unittest.TestCase):
             self.assertIn("registerSchemesAsPrivileged", module_text)
             self.assertIn("req.url!==VIDEO_URL", module_text)
             self.assertIn("Content-Range", module_text)
+            self.assertIn("electron.net.fetch(pathToFileURL(selected.path).href", module_text)
+            self.assertIn("bypassCustomProtocolHandlers:true", module_text)
             self.assertIn("showOpenDialog(win", module_text)
             self.assertNotIn("http://", module_text)
             self.assertNotIn("https://", module_text)
@@ -129,6 +131,13 @@ class GalleryLocalTestStage(unittest.TestCase):
             self.assertIn(b"const demo=[];", html.read_bytes())
             self.assertIn(b'body class="gallery-a2-integrated-window" data-theme="ocean"', html.read_bytes())
             self.assertIn(b"clip-path:inset(0 0 0 100%)", html.read_bytes())
+            text_html = html.read_text()
+            for title in ("discover", "library", "downloads"):
+                start = text_html.index('id="nav-' + title + '"')
+                self.assertIn('<span class="tab-label-wrap"><svg',
+                              text_html[start:start + 700])
+            self.assertIn("if(!tab.querySelector('.tab-label-wrap'))", text_html)
+            self.assertNotIn("for(const name of ['discover','library','downloads'])document.getElementById('nav-'+name).innerHTML", text_html)
             self.assertIn(b"transition:clip-path .36s", html.read_bytes())
             # The canonical G1 theme has a stronger ID selector than the
             # old A2 class-only search override. Prove BOTH state rules now
@@ -220,6 +229,23 @@ const contents=win.webContents;
  assert.equal(forbidden.status,404);
  assert.equal((await handler(new Request(media.VIDEO_URL,{
   headers:{range:'bytes=20-30'}}))).status,416);
+ // Native fetch must use only the authorized file, preserving source and Range.
+ let calls=0;
+ electron.net={fetch:async(url,options)=>{
+  calls++;
+  assert.equal(url,require('node:url').pathToFileURL(require('node:fs').realpathSync(picked)).href);
+  assert.equal(options.bypassCustomProtocolHandlers,true);
+  assert.equal(options.method,'GET');
+  assert.equal(options.headers.Range,'bytes=2-4');
+  return new Response('cde',{status:206,headers:{'Content-Range':'bytes 2-4/6'}});
+ }};
+ const native=await handler(new Request(media.VIDEO_URL,{
+  headers:{range:'bytes=2-4'}}));
+ assert.equal(native.status,206);
+ assert.equal(await native.text(),'cde');
+ assert.equal(calls,1);
+ assert(!code.includes(picked),'native local path cannot cross to renderer');
+ delete electron.net;
  // Real Electron throws for win.webContents after BrowserWindow is destroyed.
  Object.defineProperty(win,'webContents',{get(){throw new TypeError('Object has been destroyed')}});
  assert.doesNotThrow(()=>win.emit('closed'),'window destruction must not read the dead getter');
