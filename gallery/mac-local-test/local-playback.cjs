@@ -100,40 +100,42 @@ function install({electron,win,allowMediaUrl}){
  // Native-only isolated video overlay is injected after the picker succeeds.
  const playerScript=String.raw`(()=>{
  if(window.galleryOpenLocalVideo)return;
- const css=document.createElement('style');css.textContent=
- '.gallery-local-player{position:fixed;inset:70px 0 0;background:var(--bg,#0a1014);'+
- 'z-index:1900;display:flex;flex-direction:column;padding:22px;gap:14px;'+
- 'color:var(--text,#eee)}'+
- '.gallery-local-player[hidden]{display:none!important}'+
- '.gallery-local-bar{display:flex;align-items:center;gap:16px;min-height:44px}'+
- '.gallery-local-bar button{background:var(--window,#202e34);color:inherit;'+
- 'border:1px solid var(--line,#58646a);border-radius:8px;padding:9px 16px;cursor:pointer}'+
- '.gallery-local-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
- '.gallery-local-player video{width:100%;height:100%;min-height:0;object-fit:contain;'+
- 'background:#000;border-radius:8px}';
- document.head.append(css);
- const shell=document.createElement('section');shell.className='gallery-local-player';
- shell.hidden=true;shell.setAttribute('aria-label','Local video playback');
- const bar=document.createElement('div');bar.className='gallery-local-bar';
- const back=document.createElement('button');back.type='button';back.textContent='Back to Gallery';
- const name=document.createElement('strong');name.className='gallery-local-name';
- const video=document.createElement('video');video.controls=true;video.playsInline=true;
- video.crossOrigin='anonymous';video.preload='metadata';
- const message=document.createElement('span');message.setAttribute('role','status');
- message.textContent='Choose a local video from the View menu.';
- bar.append(back,name);shell.append(bar,video,message);document.body.append(shell);
- back.addEventListener('click',()=>{video.pause();video.removeAttribute('src');video.load();
-  shell.hidden=true;});
- video.addEventListener('error',()=>{
-  const code=video.error?.code;
-  message.textContent=code===2?'Local video could not be read.':
-   code===3?'Video decoding failed.':
-   code===4?'Unable to play this file (codec or local-media loading blocked).':
-   'Local video playback failed.';
- });
- window.galleryOpenLocalVideo=(url,title)=>{video.pause();video.src=url;
-  name.textContent=title;shell.hidden=false;message.textContent=
-  'Local file only · Playback progress is not saved yet.';video.load();};
+ window.galleryOpenLocalVideo=(url,title)=>{
+  const parsed=new URL(url);
+  const parts=parsed.pathname.split('/');
+  if(parsed.protocol!=='http:'||parsed.hostname!=='127.0.0.1'||
+     !parsed.port||parsed.username||parsed.password||parsed.search||parsed.hash||
+     parts.length!==3||parts[1]!=='media'||!/^[a-f0-9]{48}$/.test(parts[2])||
+     typeof title!=='string'||!title.trim()||title.length>1024)
+   throw new Error('INVALID_A2_SELECTED_VIDEO');
+  window.galleryA2LocalSelection={name:title};
+  state.playbackReturnScroll=workspace.scrollTop;
+  state.detailId=null;
+  state.playback={galleryA2Local:true,episode:1,audio:'sub',
+   installmentId:'gallery-a2-local',subtitles:true};
+  // Canonical playbackPage() markup + initializePlayer() handlers, staged
+  // with an A2-only local route. No second controls implementation.
+  render();
+  const video=document.getElementById('local-video');
+  if(!video||!sfPlayerOwnsVideo(video))
+   throw new Error('GALLERY_A2_CANONICAL_PLAYER_NOT_MOUNTED');
+  video.crossOrigin='anonymous';video.preload='metadata';
+  video.addEventListener('error',()=>{
+   const code=video.error?.code;
+   showPlayerNotice(code===2?'Local video could not be read.':
+    code===3?'Video decoding failed.':
+    code===4?'Unable to play this file (codec or local-media loading blocked).':
+    'Local video playback failed.');
+  },{once:true});
+  video.src=url;
+  document.getElementById('player-empty').hidden=true;
+  document.getElementById('local-file-label').textContent=title;
+  document.getElementById('open-external-vlc').disabled=true;
+  showPlayerNotice('Selected local video · Use Gallery player controls. '+ 
+   'Subtitle files and episode sources are not connected in this build.');
+  video.load();
+  return true;
+ };
  window.galleryLocalPlayerReady=true;
 })()`;
 

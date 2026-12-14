@@ -133,3 +133,7 @@ body.gallery-a2-integrated-window[data-theme] .top .tabs>.tab::before{
 body.gallery-a2-integrated-window[data-theme] .top .tabs>.tab .tab-label-wrap{
  position:relative;z-index:1;
 }
+
+/* A2 only: canonical player controls are real; preview simulation and VLC
+ * development tools are not part of local selected-file playback. */
+body.gallery-a2-integrated-window .player-dev-tools {display:none!important}

@@ -74,6 +74,12 @@ function downloads() {
  function refreshA2NativeView(){
   const generation=++refreshGeneration;
   // Retain original Discover-on-reload behavior without a browser navigation.
+  // A2-only selected-file playback is a temporary route, not a catalogue
+  // item. Clear it before the accepted same-document Cmd+R Discover reset.
+  if(state.playback?.galleryA2Local){
+   state.playback=null;
+   window.galleryA2LocalSelection=null;
+  }
   state.view='discover';
   updateActiveTab('discover');
   render();
@@ -98,7 +104,7 @@ function downloads() {
    whRecords=history;
    render();
    status('Gallery A2 · Local read-only data · '+media.length+' titles · '
-     +history.length+' visible history entries · Playback unavailable',
+     +history.length+' visible history entries · Open a local video with Cmd+O',
      'ready',media.length,history.length);
    return true;
   }).catch(function(){

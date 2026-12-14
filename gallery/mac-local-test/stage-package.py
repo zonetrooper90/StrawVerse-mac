@@ -313,11 +313,18 @@ def install_local_player_stage(app: Path):
     }finally{dialog.showOpenDialog=originalPicker;}
     if(!selected)throw new Error('PACKAGED_A2_LOCAL_MEDIA_SELECTION_FAILED');
     const chosen=await host.win.webContents.executeJavaScript(
-      '({selected:document.querySelector(".gallery-local-player")?.hidden===false,'+
-      'src:document.querySelector(".gallery-local-player video")?.getAttribute("src")})');
+      '({selected:document.body.classList.contains("player-view")&&'+
+      'document.getElementById("player-area")?.isConnected===true,'+
+      'src:document.getElementById("local-video")?.getAttribute("src"),'+
+      'customControls:!!document.getElementById("pause-play")&&'+
+      '!!document.getElementById("rewind10")&&!!document.getElementById("forward10")&&'+
+      '!!document.getElementById("seek")&&!!document.getElementById("volume")&&'+
+      '!!document.getElementById("player-settings")&&!!document.getElementById("fullscreen"),'+
+      'nativeControls:document.getElementById("local-video")?.controls})');
     const source=new URL(chosen.src||'http://invalid/');
     const pieces=source.pathname.split('/');
-    if(!chosen.selected||source.protocol!=='http:'||
+    if(!chosen.selected||!chosen.customControls||chosen.nativeControls!==false||
+       source.protocol!=='http:'||
        source.hostname!=='127.0.0.1'||Number(source.port)<=0||
        pieces.length!==3||pieces[1]!=='media'||!/^[a-f0-9]{48}$/.test(pieces[2]))
       throw new Error('PACKAGED_A2_SELECTED_VIDEO_RENDERER_MISSING');
@@ -325,7 +332,7 @@ def install_local_player_stage(app: Path):
     // The earlier fake MP4 only proved a picker route and missed user failure.
     const decoded=await host.win.webContents.executeJavaScript(`
       (async()=>{
-        const v=document.querySelector('.gallery-local-player video');
+        const v=document.getElementById('local-video');
         const info=()=>({code:v.error?.code||0,
           error:String(v.error?.message||'').slice(0,200),
           networkState:v.networkState,readyState:v.readyState,
@@ -343,17 +350,51 @@ def install_local_player_stage(app: Path):
         await wait(()=>v.readyState>=2 && v.duration>=1.8,
           'PACKAGED_A2_H264_METADATA');
         v.muted=true;
-        await v.play();
-        await wait(()=>v.currentTime>0.08,'PACKAGED_A2_H264_PLAY',3500);
-        v.pause();
-        v.currentTime=1.3;
+        const playButton=document.getElementById('pause-play');
+        if(playButton?.disabled)throw new Error('PACKAGED_A2_CANONICAL_PLAY_DISABLED');
+        playButton.click();
+        await wait(()=>!v.paused && v.currentTime>0.08,'PACKAGED_A2_H264_PLAY',3500);
+        playButton.click();
+        await wait(()=>v.paused,'PACKAGED_A2_CANONICAL_PAUSE',2000);
+        const seek=document.getElementById('seek');
+        seek.value='650';seek.dispatchEvent(new Event('input',{bubbles:true}));
         await wait(()=>!v.seeking && v.currentTime>=1.2 && v.readyState>=2,
           'PACKAGED_A2_H264_SEEK',4000);
+        document.getElementById('rewind10').click();
+        await wait(()=>!v.seeking && v.currentTime<.2,
+          'PACKAGED_A2_CANONICAL_REWIND',4000);
+        document.getElementById('forward10').click();
+        await wait(()=>!v.seeking && v.currentTime>1.7,
+          'PACKAGED_A2_CANONICAL_FORWARD',4000);
+        const volume=document.getElementById('volume');
+        volume.value='40';volume.dispatchEvent(new Event('input',{bubbles:true}));
+        if(Math.abs(v.volume-.4)>.01||v.muted)
+          throw new Error('PACKAGED_A2_CANONICAL_VOLUME_FAILED');
+        document.getElementById('mute').click();
+        if(!v.muted)throw new Error('PACKAGED_A2_CANONICAL_MUTE_FAILED');
+        document.getElementById('mute').click();
+        if(v.muted||Math.abs(v.volume-.4)>.01)
+          throw new Error('PACKAGED_A2_CANONICAL_UNMUTE_FAILED');
+        document.getElementById('player-settings').click();
+        const speed=document.querySelector('[data-player-menu="speed"]');
+        if(!speed)throw new Error('PACKAGED_A2_CANONICAL_SETTINGS_MISSING');
+        speed.click();
+        const faster=document.querySelector('[data-player-menu="speed:1.25"]');
+        if(!faster)throw new Error('PACKAGED_A2_CANONICAL_SPEED_OPTION_MISSING');
+        faster.click();
+        if(v.playbackRate!==1.25)
+          throw new Error('PACKAGED_A2_CANONICAL_SPEED_FAILED');
+        if(!document.getElementById('fullscreen')||
+           !document.getElementById('back-from-playback'))
+          throw new Error('PACKAGED_A2_CANONICAL_PLAYER_NAV_MISSING');
         return info();
       })()`,true);
-    if(decoded.duration<1.8||decoded.currentTime<1.2)
+    if(decoded.duration<1.8||decoded.currentTime<1.7)
       throw new Error('PACKAGED_A2_H264_NOT_PLAYABLE_'+JSON.stringify(decoded));
+    if(!before.equals(fs.readFileSync(path.join(dataDir, 'gallery.sqlite'))))
+      throw new Error('PACKAGED_A2_MEDIA_CHANGED_GALLERY_DATABASE');
     console.log('PACKAGED_A2_REAL_H264_PLAY_AND_SEEK_PASSED');
+    console.log('PACKAGED_A2_CANONICAL_CONTROLS_PASSED');
     finish(true, 'PACKAGED_A2_EMPTY_GALLERY_RELOAD_AND_IPC_PASSED',""")
     text = replace_exact(text,
         "{ initial: first, reloaded: second, sameGalleryDatabaseBytes: true,",

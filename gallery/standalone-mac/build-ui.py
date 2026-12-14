@@ -123,6 +123,37 @@ function sourceCatalogueEmptyMarkup(){
         return safe + old[end:]
     replace_file(src, "js/17a-sources.js", no_discovery)
 
+    # Disposable native A2 selected-file player: reuse the existing canonical
+    # player page, controls and event handlers without a fictional catalogue
+    # entry or edits to shipped/full/lightweight source. The only A2 route is
+    # explicitly selected in the trusted Mac picker.
+    def native_local_player_page(old):
+        before = """ const x=demo.find(d=>d.id===state.detailId),p=state.playback,s=x&&activeInstallment(x);
+ if(!x||!s||!p)return '';
+ const label=s.kind==='Movie'?'Movie':`Episode ${p.episode}`;
+ const prev=playbackNeighbor(-1),next=playbackNeighbor(1);
+ const autoplayNext=playerCanAdvance();
+ const centerPrimary=s.kind==='Movie'?installmentDisplayName(x,s):`Episode ${p.episode}`;
+ const centerSecondary=s.kind?(s.kind==='Movie'?'Movie':s.kind):s.label;"""
+        after = """ const p=state.playback;
+ const local=Boolean(p?.galleryA2Local&&window.galleryA2LocalSelection);
+ const x=local?{name:window.galleryA2LocalSelection.name}:demo.find(d=>d.id===state.detailId);
+ const s=local?{kind:'Movie',label:'Local video'}:x&&activeInstallment(x);
+ if(!x||!s||!p)return '';
+ const label=s.kind==='Movie'?'Movie':`Episode ${p.episode}`;
+ const prev=local?null:playbackNeighbor(-1),next=local?null:playbackNeighbor(1);
+ const autoplayNext=local?false:playerCanAdvance();
+ const centerPrimary=local?'Local video':s.kind==='Movie'?installmentDisplayName(x,s):`Episode ${p.episode}`;
+ const centerSecondary=local?'Selected from your Mac':s.kind?(s.kind==='Movie'?'Movie':s.kind):s.label;"""
+        return exact_replace(old,before,after)
+    replace_file(src,"js/11b-player-page.js",native_local_player_page)
+    # A2 never allows the canonical browser-preview file input or simulated
+    # media to substitute for the one trusted native picker / loopback route.
+    replace_file(src,"js/11h-player-controls.js",
+        lambda old: exact_replace(old,
+            " document.getElementById('open-local-video').onclick=openLocalForPlayer;",
+            " document.getElementById('open-local-video').onclick=()=>showPlayerNotice('Use Cmd+O to open a local video.');"))
+
     # Preview-only A2 rehearsal: exact accepted appearance before the native overlay.
     # The default native build remains unchanged until native Light backing is verified.
     if appearance_preview:
