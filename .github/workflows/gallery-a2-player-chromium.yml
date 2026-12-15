@@ -33,6 +33,12 @@ jobs:
           node --check gallery/mac-local-test/local-playback.cjs
       - name: Use the existing pinned original Chromium runner
         uses: ./.github/actions/gallery-browser
+      - name: Install disposable fixture converter on Ubuntu only
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version | head -n 1
       - name: Exercise actual staged A2 player with a real synthetic video
         run: |
           set -euo pipefail
