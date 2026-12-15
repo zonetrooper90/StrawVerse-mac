@@ -1,0 +1,57 @@
+name: Gallery A2 subtitle sidecar Chromium advisory (not native verification)
+
+on:
+  push:
+    branches:
+      - gallery/development-clean
+    paths:
+      - '.github/gallery-a2-subtitle/**'
+      - '.github/workflows/gallery-a2-subtitle-advisory.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  subtitle-sidecar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Checkout exact commit without persistent credentials
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Use pinned Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Use pinned Node for original subtitle conversion module
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+      - name: Verify unchanged Gallery source and checkpoint
+        run: |
+          set -euo pipefail
+          python3 gallery/tools/restore-checkpoint.py --verify-only
+          python3 gallery/tools/build-gallery.py --check
+          python3 -m py_compile .github/gallery-a2-subtitle/sidecar-compatibility.py
+          node --check .github/gallery-a2-subtitle/sidecar-compatibility.test.cjs
+      - name: Verify original SRT/WebVTT conversion and rejection behavior
+        run: |
+          set -euo pipefail
+          node --test gallery/tests/subtitles.test.cjs .github/gallery-a2-subtitle/sidecar-compatibility.test.cjs
+      - name: Install original pinned Chromium
+        uses: ./.github/actions/gallery-browser
+      - name: Install test-only synthetic video converter
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version | head -n 1
+      - name: Test real A2 staged player native HTML5 subtitle track selection
+        run: |
+          set -euo pipefail
+          python3 .github/gallery-a2-subtitle/sidecar-compatibility.py
+          python3 gallery/tools/build-gallery.py --check
+          git diff --exit-code -- gallery/src gallery/assets gallery/Gallery-current.html gallery/Gallery-development.html gallery/checkpoints/current.json
+          echo "Advisory: disposable SRT/WebVTT parser and in-memory player-track tests. Native file picker, packaged Mac app and macOS 27 verification remain unimplemented/unverified." >> "$GITHUB_STEP_SUMMARY"
