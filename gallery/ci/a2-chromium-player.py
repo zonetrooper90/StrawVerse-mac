@@ -124,13 +124,22 @@ def main():
            "original native renderer entrypoint extracted without patching")
     with tempfile.TemporaryDirectory(prefix="gallery-a2-browser-") as directory:
         tmp = Path(directory)
-        html = tmp / "Gallery-A2-TEST-NOT-RELEASE.html"
-        subprocess.run([sys.executable, str(GALLERY / "standalone-mac/build-ui.py"),
-                        "--mode", "development", "--output", str(html)],
-                       cwd=ROOT, check=True)
-        verify(b"const demo=[];" in html.read_bytes() and
-               b"window.galleryStandalone.readSnapshot" in html.read_bytes(),
-               "disposable exact staged Gallery renderer")
+        # The real packaged A2 stage (unlike the editable generic preview)
+        # contains the approved, narrowly scoped CSP permission for ephemeral
+        # 127.0.0.1 media ports. Rehearse that exact source-generated renderer,
+        # not a looser browser mock or a hand-edited release HTML.
+        staged = tmp / "native-stage"
+        subprocess.run([sys.executable, str(GALLERY / "mac-local-test/stage-package.py"),
+                        "--out", str(staged)], cwd=ROOT, check=True)
+        html = staged / "app/standalone-mac/Gallery-A2-Test.html"
+        data = html.read_bytes()
+        verify(b"const demo=[];" in data and
+               b"window.galleryStandalone.readSnapshot" in data and
+               b"media-src file: blob: http://127.0.0.1:*; connect-src 'none'" in data,
+               "exact disposable packaged A2 renderer with approved loopback CSP")
+        verify((staged / "app/standalone-mac/local-playback.cjs").read_bytes() ==
+               (GALLERY / "mac-local-test/local-playback.cjs").read_bytes(),
+               "packaged native player injection source remains byte identical")
         webm = tmp / "fixture.webm"
         subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin",
                         "-y", "-i", str(FIXTURE), "-an", "-c:v", "libvpx",
