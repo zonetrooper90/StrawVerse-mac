@@ -264,9 +264,14 @@ def main():
 
                     page.locator("#local-video").evaluate("el => el.dataset.sessionMarker='first'")
                     page.locator("#back-from-playback").click()
-                    page.wait_for_function("() => !state.playback", timeout=8000)
-                    verify(page.locator("#local-video").count() == 0,
-                           "Back retires selected video and restores Gallery")
+                    page.wait_for_function("""() => {
+                      const v=document.getElementById('local-video');
+                      return !state.playback && screen.hidden && !sfPlayerSession &&
+                        !isLocalVideoReady && !document.body.classList.contains('player-view') &&
+                        (!v || (!v.hasAttribute('src') && v.paused && v.readyState===0));
+                    }""", timeout=8000)
+                    verify(page.evaluate("state.view==='discover'"),
+                           "Back retires decoder, hides retained screen and restores Discover")
                     server.token = TOKEN_B
                     try:
                         urllib.request.urlopen(url(TOKEN_A), timeout=2)
@@ -282,9 +287,14 @@ def main():
                            "Second local video",
                            "second selection creates fresh player session")
                     page.evaluate("window.galleryA2SoftReload()")
-                    page.wait_for_function("() => !state.playback && !document.getElementById('local-video')")
+                    page.wait_for_function("""() => {
+                      const v=document.getElementById('local-video');
+                      return !state.playback && screen.hidden && !sfPlayerSession &&
+                        !isLocalVideoReady && (!v ||
+                         (!v.hasAttribute('src') && v.paused && v.readyState===0));
+                    }""", timeout=8000)
                     verify(page.evaluate("state.view === 'discover'"),
-                           "same-document soft reload returns to Discover")
+                           "same-document soft reload retires player and returns to Discover")
                     verify(not errors, "zero uncaught browser errors: " + repr(errors))
                     page.close()
                 finally:
