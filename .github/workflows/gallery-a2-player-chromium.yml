@@ -1,0 +1,43 @@
+name: Gallery A2 staged player Chromium advisory (not native verification)
+
+on:
+  push:
+    branches:
+      - gallery/development-clean
+    paths:
+      - 'gallery/ci/a2-chromium-player.py'
+      - '.github/workflows/gallery-a2-player-chromium.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  staged-player-chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Checkout the exact pushed commit
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Preserve canonical release, checkpoint and test syntax
+        run: |
+          set -euo pipefail
+          python3 gallery/tools/restore-checkpoint.py --verify-only
+          python3 gallery/tools/build-gallery.py --check
+          python3 -m py_compile gallery/ci/a2-chromium-player.py
+          node --check gallery/mac-local-test/local-playback.cjs
+      - name: Use the existing pinned original Chromium runner
+        uses: ./.github/actions/gallery-browser
+      - name: Exercise actual staged A2 player with a real synthetic video
+        run: |
+          set -euo pipefail
+          command -v ffmpeg
+          python3 gallery/ci/a2-chromium-player.py
+          python3 gallery/tools/build-gallery.py --check
+          git diff --exit-code -- gallery/src gallery/assets gallery/Gallery-current.html gallery/Gallery-development.html gallery/checkpoints/current.json
+          echo "Advisory Chromium player proof passed. Original macOS 27 ARM64 Electron, signed DMG and packaged GUI checks remain required." >> "$GITHUB_STEP_SUMMARY"
