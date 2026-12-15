@@ -16,7 +16,7 @@ import threading
 import urllib.error
 import urllib.request
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
 
 ROOT = Path(__file__).resolve().parents[2]
 GALLERY = ROOT / "gallery"
@@ -150,8 +150,15 @@ def main():
                     page = browser.new_page(viewport={"width": 1440, "height": 900},
                                             reduced_motion="reduce")
                     errors = []
+                    failed_requests = []
                     page.on("pageerror", lambda exc: errors.append(str(exc)))
-                    page.goto(html.as_uri(), wait_until="domcontentloaded")
+                    page.on("requestfailed", lambda req: failed_requests.append(
+                        {"url": req.url, "failure": req.failure}))
+                    # Match the original Gallery Chromium suites: install the staged
+                    # renderer into an opaque browser document. Native file://
+                    # security/transport remains a separate required Mac gate.
+                    page.set_content(html.read_text(encoding="utf-8"),
+                                     wait_until="domcontentloaded")
                     page.wait_for_selector("#nav-discover")
                     verify(page.locator("#local-video").count() == 0,
                            "no fictional player before explicit selection")
@@ -168,11 +175,25 @@ def main():
                     title = "Synthetic local video <&> regression"
                     page.evaluate("(x) => window.galleryOpenLocalVideo(x.url,x.title)",
                                   {"url": url(TOKEN_A), "title": title})
-                    page.wait_for_function("""() => {
-                      const v=document.getElementById('local-video');
-                      return isLocalVideoReady && v && v.readyState>=1 &&
-                        Number.isFinite(v.duration) && v.duration>1;
-                    }""", timeout=15000)
+                    try:
+                        page.wait_for_function("""() => {
+                          const v=document.getElementById('local-video');
+                          return isLocalVideoReady && v && v.readyState>=1 &&
+                            Number.isFinite(v.duration) && v.duration>1;
+                        }""", timeout=15000)
+                    except PlaywrightTimeoutError as error:
+                        info = page.evaluate("""() => {
+                          const v=document.getElementById('local-video');
+                          return {player:Boolean(v),isLocalVideoReady,
+                            video:v&&{networkState:v.networkState,readyState:v.readyState,
+                              duration:v.duration,currentSrc:v.currentSrc,
+                              error:v.error&&{code:v.error.code,message:v.error.message},
+                              canPlayWebm:v.canPlayType('video/webm; codecs=\"vp8\"')},
+                            phase:document.body.dataset.galleryA2};
+                        }""")
+                        raise AssertionError("REAL_MEDIA_METADATA_TIMEOUT " +
+                                             repr({"info":info,"requests":server.requests,
+                                                   "pageErrors":errors,"failed":failed_requests})) from error
                     v = video(page)
                     verify(v["ready"] and not v["controls"] and v["error"] is None,
                            "real HTML5 video in canonical player, no native browser controls")
